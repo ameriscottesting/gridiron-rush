@@ -57,9 +57,10 @@
     const damage = (w.damage * g.damageMul * g.squad) / streams;
     for (let i = 0; i < streams; i++) {
       const off = streams === 1 ? 0 : -r + (2 * r * i) / (streams - 1);
+      const z = 0.5 + (((i * 7) % streams) / streams) * 5; // not all in one line
       for (let p = 0; p < w.count; p++) {
         const vx = (p - (w.count - 1) / 2) * 1.6;
-        g.throws.push({ x: g.x + off, z: 0.5, vx, damage, pierce: w.pierce, splash: w.splash, ball: g.ball, seen: [] });
+        g.throws.push({ x: g.x + off, z, vx, damage, pierce: w.pierce, splash: w.splash, ball: g.ball, seen: [] });
       }
     }
     g.fx.push({ type: 'throw', ball: g.ball });
@@ -67,11 +68,12 @@
 
   function hurt(g, e, damage) {
     if (e.hp <= 0) return;
+    g.fx.push({ type: 'hit', x: e.x, z: e.z, size: e.size, damage: Math.min(damage, e.hp), target: e });
     e.hp -= damage;
     e.hit = 0.09;
     if (e.hp <= 0) {
       g.kills++;
-      g.fx.push({ type: 'kill', x: e.x, z: e.z, kind: e.kind, size: e.size });
+      g.fx.push({ type: 'kill', x: e.x, z: e.z, kind: e.kind, size: e.size, id: e.id });
     }
   }
 
@@ -102,6 +104,7 @@
     for (const gate of g.gates) {
       if (b.z >= gate.z && back <= gate.z + 0.5) {
         chargeGate(gate, gate.sides[b.x < 0 ? 0 : 1], b.damage);
+        g.fx.push({ type: 'tap', x: b.x, z: gate.z });
         return true;
       }
     }
@@ -109,11 +112,13 @@
       if (card.z > b.z) break;
       if (back <= card.z + 0.5 && b.x * card.side > 0) {
         chargeGate(card, card, b.damage);
+        g.fx.push({ type: 'tap', x: b.x, z: card.z });
         return true;
       }
     }
     for (const c of g.crates) {
       if (c.hp > 0 && Math.abs(b.x - c.x) < c.radius && b.z >= c.z - 0.5 && back <= c.z + 0.5) {
+        g.fx.push({ type: 'hit', x: c.x, z: c.z, size: 1.2, damage: Math.min(b.damage, c.hp), target: c });
         c.hp -= b.damage;
         c.hit = 0.09;
         if (c.hp <= 0) breakCrate(g, c);

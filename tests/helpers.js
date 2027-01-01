@@ -18,7 +18,7 @@ function botTarget(g) {
   if (loose) return loose.x;
   if (g.cards.length && !crowd.length && !g.enemies.some((e) => e.z < 25)) return g.cards[0].side * 2.6;
   if (g.cards.length && crowd.length) {
-    const box = g.crates.find((c) => c.z < 34);
+    const box = g.crates.find((c) => c.z < 28);
     if (box) return box.x;
     const dps = g.squad * SS.ballDps(SS.BALLS[g.ball]) * g.damageMul * g.rateMul;
     const need = crowd.filter((e) => e.kind !== 'boss').reduce((s, e) => s + e.hp, 0) / dps;
@@ -34,7 +34,7 @@ function botTarget(g) {
     if (eta < soonest) { soonest = eta; best = e; }
   }
   const crate = g.crates[0];
-  if (crate && crate.z < 34 && soonest > 2) return crate.x;
+  if (crate && crate.z < 28 && soonest > 2) return crate.x;
   return best ? best.x : 0;
 }
 
