@@ -20,7 +20,9 @@
       kills: 0,
       enemies: [],
       gates: [],
+      cards: [], // the row of plus cards on one half of a split field
       crates: [],
+      bruise: 0, // part of a player lost so far
       throws: [],
       fx: [], // things that happened, for sound and particles
       nextId: 1,
@@ -30,12 +32,17 @@
   function spawn(g, ev) {
     if (ev.type === 'wave') {
       for (const e of ev.enemies) {
-        const { speed, radius, size } = SS.ENEMIES[e.kind];
+        const { radius, size } = SS.ENEMIES[e.kind];
+        const speed = e.speed || SS.ENEMIES[e.kind].speed;
         g.enemies.push({ ...e, id: g.nextId++, z: C.spawnZ + e.z, maxHp: e.hp, speed, radius, size, hit: 0 });
       }
       if (ev.boss) g.fx.push({ type: 'boss' });
     } else if (ev.type === 'gates') {
       g.gates.push({ z: C.spawnZ, charge: ev.charge, sides: [{ ...ev.left, stored: 0 }, { ...ev.right, stored: 0 }] });
+    } else if (ev.type === 'cards') {
+      ev.cards.forEach((card, i) => g.cards.push({
+        ...card, op: 'add', side: ev.side, z: C.spawnZ + i * C.cardGap, charge: ev.charge, stored: 0,
+      }));
     } else if (ev.type === 'crate') {
       g.crates.push({ x: ev.x, z: C.spawnZ, hp: ev.hp, maxHp: ev.hp, radius: 1.1, hit: 0 });
     }
@@ -83,11 +90,25 @@
     g.fx.push({ type: 'ball', x: c.x, z: c.z, ball: g.ball });
   }
 
+  // Enemies by distance, so each ball only looks at the few it can reach.
+  function sortIntoRows(enemies) {
+    const rows = [];
+    for (const e of enemies) (rows[Math.max(0, Math.floor(e.z))] ??= []).push(e);
+    return rows;
+  }
+
   // Returns true when the ball is used up. `back` is where it was last tick.
-  function collide(g, b, back) {
+  function collide(g, b, back, rows) {
     for (const gate of g.gates) {
       if (b.z >= gate.z && back <= gate.z + 0.5) {
         chargeGate(gate, gate.sides[b.x < 0 ? 0 : 1], b.damage);
+        return true;
+      }
+    }
+    for (const card of g.cards) { // nearest first
+      if (card.z > b.z) break;
+      if (back <= card.z + 0.5 && b.x * card.side > 0) {
+        chargeGate(card, card, b.damage);
         return true;
       }
     }
@@ -99,24 +120,40 @@
         return true;
       }
     }
-    for (const e of g.enemies) {
+    const last = Math.floor(b.z + 0.5);
+    for (let row = Math.max(0, Math.floor(back - 0.5)); row <= last; row++) {
+      if (rows[row] && hitRow(g, b, back, rows[row])) return true;
+    }
+    return false;
+  }
+
+  function hitRow(g, b, back, row) {
+    for (const e of row) {
       if (e.hp <= 0 || Math.abs(b.x - e.x) > e.radius + 0.12) continue;
       if (b.z < e.z - 0.5 || back > e.z + 0.5 || b.seen.includes(e.id)) continue;
+      const left = b.damage - e.hp;
       hurt(g, e, b.damage);
       if (b.splash) {
         g.fx.push({ type: 'boom', x: e.x, z: e.z });
         for (const o of g.enemies) {
           if (o !== e && Math.hypot(o.x - e.x, o.z - e.z) < b.splash + o.radius) hurt(g, o, b.damage * 0.5);
         }
+        b.splash = 0;
       }
-      if (b.pierce-- <= 0) return true;
+      // A ball keeps flying with whatever strength the last hit did not use.
+      if (b.pierce > 0) b.pierce--;
+      else if (left > 0.01) b.damage = left;
+      else return true;
       b.seen.push(e.id);
     }
     return false;
   }
 
   function losePlayers(g, n, x) {
-    const lost = Math.min(g.squad, n);
+    g.bruise += n;
+    const whole = Math.floor(g.bruise + 1e-9);
+    g.bruise -= whole;
+    const lost = Math.min(g.squad, whole);
     g.squad -= lost;
     if (lost > 0) g.fx.push({ type: 'hurt', lost, x });
   }
@@ -150,23 +187,33 @@
     for (const e of g.enemies) {
       e.z -= e.speed * dt;
       e.hit = Math.max(0, e.hit - dt);
-      if (e.z < 16) e.x += Math.max(-1, Math.min(1, g.x - e.x)) * 2.2 * dt;
+      if (e.z < (e.lane ? 5 : 16)) e.x += Math.max(-1, Math.min(1, g.x - e.x)) * 2.2 * dt;
     }
     for (const gate of g.gates) gate.z -= C.scrollSpeed * dt;
+    for (const card of g.cards) card.z -= C.scrollSpeed * dt;
     for (const c of g.crates) {
       c.z -= C.scrollSpeed * dt;
       c.hit = Math.max(0, c.hit - dt);
     }
 
+    const rows = sortIntoRows(g.enemies);
     g.throws = g.throws.filter((b) => {
       const back = b.z;
       b.z += C.throwSpeed * dt;
       b.x += b.vx * dt;
-      return !collide(g, b, back) && b.z < C.throwRange;
+      return !collide(g, b, back, rows) && b.z < C.throwRange;
     });
 
     for (const gate of g.gates) if (gate.z <= 0) passGate(g, gate);
     g.gates = g.gates.filter((gate) => gate.z > 0);
+
+    while (g.cards.length && g.cards[0].z <= 0) {
+      const card = g.cards.shift();
+      if (g.x * card.side <= 0) continue;
+      const before = g.squad;
+      g.squad = SS.applyGate(g.squad, card);
+      g.fx.push({ type: 'card', change: g.squad - before, x: g.x });
+    }
 
     for (const c of g.crates) {
       if (c.hp > 0 && c.z <= 0) {

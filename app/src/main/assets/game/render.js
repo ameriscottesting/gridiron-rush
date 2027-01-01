@@ -1,7 +1,7 @@
 // Draws the game: a football field in perspective, the two teams and the balls.
 (function () {
   const SS = (globalThis.SS = globalThis.SS || {});
-  const DEPTH = 13;
+  const DEPTH = 21;
   // Day, late afternoon, snow, night and rain. They take turns by level.
   const THEMES = [
     { sky: ['#3f8fdc', '#cfe8fb'], grass: ['#4b9440', '#3f8536'], stand: '#5b6474', line: 'rgba(255,255,255,.85)', dark: 0 },
@@ -52,7 +52,24 @@
     return s;
   }
 
+  // One soft shadow, copied under everyone: much faster than drawing each.
+  function makeShadow() {
+    const s = document.createElement('canvas');
+    s.width = 64;
+    s.height = 32;
+    const c = s.getContext('2d');
+    c.scale(1, 0.5);
+    const g = c.createRadialGradient(32, 32, 4, 32, 32, 31);
+    g.addColorStop(0, 'rgba(0,0,0,.5)');
+    g.addColorStop(0.6, 'rgba(0,0,0,.34)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    return s;
+  }
+
   SS.createRenderer = function (canvas, images) {
+    const shadow = makeShadow();
     const c = canvas.getContext('2d');
     const balls = SS.BALLS.map(footballs);
     const held = SS.BALLS.map(() => null);
@@ -99,8 +116,8 @@
       canvas.height = Math.round(H * ratio);
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
       unit = Math.min(W, H * 0.62) * 0.092;
-      horizon = H * 0.2;
-      base = H * 0.8;
+      horizon = H * 0.1;
+      base = H * 0.83;
     }
 
     const at = (x, z) => {
@@ -189,11 +206,11 @@
     }
 
     function field(theme) {
-      const sky = c.createLinearGradient(0, 0, 0, horizon * 1.4);
+      const sky = c.createLinearGradient(0, 0, 0, at(0, 95).y);
       sky.addColorStop(0, theme.sky[0]);
       sky.addColorStop(1, theme.sky[1]);
       c.fillStyle = sky;
-      c.fillRect(0, 0, W, horizon * 1.5);
+      c.fillRect(0, 0, W, at(0, 95).y + 1);
       floodlights(theme);
       const far = at(0, 95).y;
       c.fillStyle = theme.grass[0];
@@ -273,8 +290,7 @@
       const h = unit * p.s * size * 2.3;
       const fw = img.width / 8;
       const w = (h * fw) / img.height;
-      c.fillStyle = 'rgba(0,0,0,.28)';
-      c.beginPath(); c.ellipse(p.x + w * 0.05, p.y, w * 0.3, h * 0.045, 0, 0, 7); c.fill();
+      c.drawImage(shadow, p.x - w * 0.33, p.y - h * 0.065, w * 0.8, h * 0.13);
       c.drawImage(img, (frame & 7) * fw, 0, fw, img.height, p.x - w / 2, p.y - h * FEET, w, h);
       if (extra) c.drawImage(extra, (frame & 7) * fw, 0, fw, img.height, p.x - w / 2, p.y - h * FEET, w, h);
       return { x: p.x, y: p.y - h * FEET, w, h };
@@ -309,6 +325,41 @@
       });
     }
 
+    // Plus cards turn from blue to purple to gold as you hit them.
+    function drawCard(card) {
+      if (card.z > 90) return;
+      const inner = at(card.side * 0.45, card.z);
+      const outer = at(card.side * 4.8, card.z);
+      const x = Math.min(inner.x, outer.x);
+      const w = Math.abs(outer.x - inner.x);
+      const u = unit * inner.s;
+      const h = u * 2.1;
+      const raised = card.value - card.first;
+      const tint = card.value >= card.limit ? '240,170,20' : raised > 0 ? '160,60,235' : '30,125,245';
+      c.globalAlpha = Math.min(1, (clock - card.seen) * 3);
+      c.fillStyle = `rgba(${tint},.72)`;
+      c.fillRect(x, inner.y - h, w, h);
+      c.fillStyle = 'rgba(255,255,255,.28)';
+      c.fillRect(x, inner.y - h, w, h * 0.12);
+      c.strokeStyle = `rgb(${tint})`;
+      c.lineWidth = Math.max(1, u * 0.12);
+      c.strokeRect(x, inner.y - h, w, h);
+      if (card.z < 70) label(SS.gateLabel(card), x + w / 2, inner.y - h * 0.5, u * 1.5, '#fff');
+      c.globalAlpha = 1;
+    }
+
+    // Orange pylons mark the middle of a split field. You can run between them.
+    function drawPylon(z) {
+      const p = at(0, z);
+      const u = unit * p.s;
+      c.fillStyle = '#ff7a1a';
+      c.fillRect(p.x - u * 0.16, p.y - u * 0.95, u * 0.32, u * 0.95);
+      c.fillStyle = '#ffb36b';
+      c.fillRect(p.x - u * 0.16, p.y - u * 0.95, u * 0.12, u * 0.95);
+      c.fillStyle = '#fff';
+      c.fillRect(p.x - u * 0.16, p.y - u * 0.7, u * 0.32, u * 0.16);
+    }
+
     function drawCrate(k, ball) {
       const p = at(k.x, k.z);
       const s = unit * p.s * 2.1;
@@ -340,18 +391,19 @@
         const h = Math.max(3, r.h * 0.03);
         c.fillStyle = '#0009'; c.fillRect(r.x - w / 2, r.y, w, h);
         c.fillStyle = '#ff4747'; c.fillRect(r.x - w / 2, r.y, w * Math.max(0, e.hp / e.maxHp), h);
+        if (e.kind === 'boss') label(Math.ceil(e.hp).toLocaleString('en-US'), r.x, r.y - r.h * 0.07, Math.max(13, r.h * 0.15), '#fff', '#b3121f');
       }
     }
 
     function drawSquad(g) {
-      const shown = Math.min(60, g.squad);
+      const shown = Math.min(90, g.squad);
       const radius = SS.squadRadius(g.squad);
       held[g.ball] = held[g.ball] || SS.heldBall(images, SS.BALLS[g.ball].color);
       const spots = [];
       for (let i = 0; i < shown; i++) {
         const d = shown === 1 ? 0 : radius * 1.2 * Math.sqrt(i / (shown - 1));
         const a = i * 2.39996;
-        spots.push({ x: g.x + Math.cos(a) * d, z: Math.sin(a) * d * 1.15, i });
+        spots.push({ x: g.x + Math.cos(a) * d * 0.9, z: Math.sin(a) * d * 1.35, i });
       }
       spots.sort((a, b) => b.z - a.z);
       for (const s of spots) sprite(mine[s.i % 4], s.x, s.z, 0.92, Math.floor(clock * 14 + s.i * 3), held[g.ball]);
@@ -398,6 +450,10 @@
         shake = 0.25;
         texts.push({ x: p.x, y: p.y - unit * 2, text: `\u2212${fx.lost}`, color: '#ff6b6b', life: 0.9 });
       }
+      if (fx.type === 'card' && fx.change) {
+        burst(p.x, p.y - u, ['#ffe27a', '#8fd0ff', '#fff'], 5, u * 6, u * 0.16);
+        texts.push({ x: p.x + (Math.random() - 0.5) * unit * 4, y: p.y - unit * (1.5 + Math.random() * 2), text: `+${fx.change}`, color: '#ffe14a', life: 0.7 });
+      }
       if (fx.type === 'gate' && fx.change) {
         texts.push({ x: p.x, y: p.y - unit * 4.9, text: fx.change > 0 ? `+${fx.change}` : `\u2212${-fx.change}`, color: fx.good ? '#8fd0ff' : '#ff6b6b', life: 1 });
       }
@@ -412,7 +468,10 @@
       c.save();
       if (shake > 0) c.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
       field(theme);
+      for (const card of g.cards) { card.seen ??= clock; card.first ??= card.value; }
       const things = [
+        ...g.cards.map((o) => ({ z: o.z, draw: () => drawCard(o) })),
+        ...g.cards.map((o) => ({ z: o.z + 1.3, draw: () => drawPylon(o.z + 1.3) })),
         ...g.gates.map((o) => ({ z: o.z, draw: () => drawGate(o) })),
         ...g.crates.map((o) => ({ z: o.z, draw: () => drawCrate(o, g.ball) })),
         ...g.enemies.map((o) => ({ z: o.z, draw: () => drawEnemy(o, g.time) })),

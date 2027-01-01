@@ -47,7 +47,8 @@
     if (n >= 2) kinds.push('sprinter');
     if (n >= 3) kinds.push('brute');
     const main = rng.pick(kinds);
-    const count = main === 'brute' ? rng.int(2, 5) : rng.int(9, 16 + Math.min(14, n));
+    const most = 16 + Math.min(24, n);
+    const count = main === 'brute' ? rng.int(2, 5) : Math.max(rng.int(9, 16), Math.min(most, Math.round(totalHp / 2)));
     const shape = rng.pick(['cluster', 'line', 'scatter', 'column']);
     const centre = rng.range(-2.8, 2.8);
     const small = kinds.filter((k) => k !== 'brute');
@@ -74,6 +75,24 @@
     return list;
   }
 
+  // Half the field packed with defenders, shoulder to shoulder.
+  function makeCrowd(rng, n, totalHp, expected, side) {
+    const count = Math.max(42, Math.min(90 + Math.min(70, n * 5), Math.round(totalHp)));
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const kind = n >= 3 && i % 23 === 17 ? 'brute' : 'runner';
+      const x = side * (0.75 + (i % 6) * 0.74) + rng.range(-0.12, 0.12);
+      list.push({ kind, x, z: Math.floor(i / 6) * 0.95 + rng.range(0, 0.4), speed: SS.CONFIG.crowdSpeed, lane: true });
+    }
+    const weight = list.reduce((s, e) => s + SS.ENEMIES[e.kind].hp, 0);
+    const powerWeight = list.reduce((s, e) => s + SS.ENEMIES[e.kind].power, 0);
+    for (const e of list) {
+      e.hp = Math.max(1, Math.round((totalHp * SS.ENEMIES[e.kind].hp) / weight));
+      e.power = (expected * 1.8 * SS.ENEMIES[e.kind].power) / powerWeight;
+    }
+    return list;
+  }
+
   SS.generateLevel = function (n, seed = 1) {
     n = Math.max(1, Math.floor(n));
     const rng = SS.createRng(SS.hashSeed('level', seed, n));
@@ -89,7 +108,31 @@
     const dps = () => squad * SS.ballDps(SS.BALLS[tier]) * boost;
     const crateAt = new Set(Array.from({ length: crates }, (_, k) => 1 + Math.floor((k * (segments - 1)) / crates)));
 
+    // A split field: plus cards on one half, a crowd on the other. You cannot do
+    // both at once, so every second is a choice between growing and fighting.
+    function split(seconds, extra = []) {
+      const side = rng.chance(0.5) ? 1 : -1;
+      const count = rng.int(14, 18);
+      const value = Math.max(1, Math.round((squad * 0.45) / count));
+      const cards = Array.from({ length: count }, () => ({ value, limit: value * 2 + 1 }));
+      events.push({ t, type: 'cards', side: -side, cards, charge: Math.max(1, (dps() * 0.28) / (value + 1)) });
+      squad = Math.min(SS.CONFIG.maxSquad * 0.6, squad + count * value * 0.8);
+      const crowd = makeCrowd(rng, n, dps() * seconds * diff, squad, side);
+      const others = extra.map((e) => ({ ...e, x: side * 2.6, lane: true }));
+      events.push({ t, type: 'wave', boss: others.length > 0, enemies: [...crowd, ...others] });
+      return side;
+    }
+
     for (let i = 0; i < segments; i++) {
+      if (i % 2 === 1) {
+        const side = split(Math.min(4, 2.5 + n * 0.05));
+        if (crateAt.has(i)) {
+          events.push({ t, type: 'crate', x: side * 2.6, hp: Math.max(5, Math.round(dps() * 0.6)) });
+          tier = Math.min(SS.BALLS.length - 1, tier + 1);
+        }
+        t += rng.range(10.5, 11.5);
+        continue;
+      }
       const [left, right] = makeGates(rng, squad, i);
       events.push({ t, type: 'gates', left, right, charge: Math.max(1, dps() * 0.12) });
 
@@ -109,13 +152,8 @@
     }
 
     t += 1.5;
-    events.push({
-      t,
-      type: 'wave',
-      boss: true,
-      enemies: [{ kind: 'boss', x: 0, z: 0, hp: Math.round(dps() * 6.5 * diff), power: SS.ENEMIES.boss.power }],
-    });
-    if (n >= 4) events.push({ t: t + 3, type: 'wave', enemies: makeWave(rng, n, dps() * 0.9 * diff, squad * 0.5) });
+    split(Math.min(2.6, 1.6 + n * 0.04), [{ kind: 'boss', z: 4, hp: Math.round(dps() * 6.5 * diff), power: SS.ENEMIES.boss.power }]);
+    if (n >= 4) events.push({ t: t + 9, type: 'wave', enemies: makeWave(rng, n, dps() * 0.9 * diff, squad * 0.5) });
 
     events.sort((a, b) => a.t - b.t);
     return { number: n, seed, theme: (n - 1) % 5, events, length: t };

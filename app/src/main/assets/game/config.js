@@ -6,9 +6,11 @@
   SS.CONFIG = {
     roadHalf: 5,
     spawnZ: 55,
+    cardGap: 2.6, // between two plus cards in a row
+    crowdSpeed: 5.5,
     scrollSpeed: 9,
     throwSpeed: 60,
-    throwRange: 46,
+    throwRange: 36,
     maxStreams: 10,
     maxSquad: 999,
     moveSpeed: 20,
