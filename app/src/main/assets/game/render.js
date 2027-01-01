@@ -345,8 +345,8 @@
       for (let i = 0; i < 2; i++) {
         const h = SS.hashSeed('flash', beat, i);
         const side = h % 2 ? 1 : -1;
-        const row = (h >> 3) % 7;
-        const p = at(side * (8.3 + row * 0.85), 14 + ((h >> 6) % 34));
+        const row = (h >>> 3) % 7;
+        const p = at(side * (8.3 + row * 0.85), 14 + ((h >>> 6) % 34));
         const r = unit * p.s * 0.6;
         c.drawImage(white, p.x - r, p.y - unit * p.s * (1.7 + row) - r, r * 2, r * 2);
       }
