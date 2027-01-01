@@ -82,6 +82,24 @@ wait_for picture 1
 sleep 2
 adb exec-out screencap -p > smoke/picture.png
 
+# Android may restart the app's screen while a picture is being chosen, which a
+# new text size causes every time. The picture must still arrive.
+menus=$(count menu)
+tap_on 'Remove helmet picture'
+wait_for menu $((menus + 1))
+pictures=$(count picture)
+tap_on 'Add helmet picture'
+sleep 3
+adb shell settings put system font_scale 1.15
+sleep 5
+tap_on 'Photo taken'
+wait_for picture $((pictures + 1))
+wait_for menu $((menus + 3)) # one for the restart, one for the new picture
+sleep 2
+adb exec-out screencap -p > smoke/restarted.png
+adb shell settings put system font_scale 1.0
+wait_for menu $((menus + 4))
+
 tap_on 'Play level 1'
 wait_for playing 1
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 4)) $((H * 3 / 4)) 400

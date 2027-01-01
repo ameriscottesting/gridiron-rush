@@ -9,7 +9,7 @@
         android:theme="@style/GameTheme">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
+            android:configChanges="mcc|mnc|locale|layoutDirection|navigation|touchscreen|colorMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait">

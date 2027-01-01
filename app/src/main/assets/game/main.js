@@ -222,10 +222,12 @@
     SS.writePictures(localStorage, pictures);
     openMenu();
   };
-  $('picture-file').onchange = async (e) => {
+  $('picture-file').onchange = (e) => {
     const file = e.target.files[0];
     e.target.value = '';
-    if (!file) return;
+    if (file) usePicture(file);
+  };
+  async function usePicture(file) {
     const team = save.team;
     try {
       const url = await SS.preparePicture(file);
@@ -239,6 +241,13 @@
       banner('That picture did not work');
     }
     if (mode === 'menu') openMenu();
+  }
+  // Android can restart the app's screen while a picture is being chosen. The
+  // app then leaves the picture in pickedPicture and calls this.
+  globalThis.gridironPicture = function () {
+    const picked = globalThis.pickedPicture;
+    globalThis.pickedPicture = null;
+    if (picked) usePicture(new Blob([Uint8Array.from(atob(picked), (ch) => ch.charCodeAt(0))], { type: 'image/*' }));
   };
   $('sound').onclick = () => {
     save.muted = !save.muted;
@@ -265,5 +274,6 @@
 
   store();
   openMenu();
+  globalThis.gridironPicture();
   requestAnimationFrame(frame);
 })();
