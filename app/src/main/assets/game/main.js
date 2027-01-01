@@ -23,11 +23,11 @@
   const pictures = SS.loadPictures(localStorage);
   const opened = {}; // pictures ready to draw, by team
   for (const id of Object.keys(pictures)) opened[id] = await SS.openPicture(pictures[id]).catch(() => null);
-  const opponent = () => SS.opponentFor(save.level, save.seed, myTeam().id);
+  const opponent = () => SS.opponentFor(SS.levelOf(save), save.seed, myTeam().id);
 
   function newGame() {
     view.setTeams(myTeam(), opponent(), opened[save.team]);
-    return SS.createGame(SS.generateLevel(save.level, save.seed), save.upgrades);
+    return SS.createGame(SS.generateLevel(SS.levelOf(save), SS.hashSeed(save.team, save.seed)), save.upgrades);
   }
 
   // Behind the menu, your squad warms up for the next level.
@@ -50,7 +50,7 @@
 
   function drawMenu() {
     document.querySelector('[data-coins]').textContent = save.coins.toLocaleString();
-    $('play').textContent = `Play level ${save.level}`;
+    $('play').textContent = `Play level ${SS.levelOf(save)}`;
     $('next').textContent = `Next opponent: ${opponent().name}`;
     $('team-name').textContent = myTeam().name;
     SS.drawHelmet($('team-helmet'), myTeam(), opened[save.team]);
@@ -96,7 +96,9 @@
       helmet.height = 120;
       SS.drawHelmet(helmet, team, opened[team.id]);
       button.className = team.id === save.team ? 'team chosen' : 'team';
-      button.append(helmet, team.name);
+      const level = document.createElement('small');
+      level.textContent = `Level ${SS.levelOf(save, team.id)}`;
+      button.append(helmet, team.name, level);
       button.onclick = () => {
         save.team = team.id;
         store();
@@ -121,14 +123,14 @@
     audio.on({ type: 'whistle' });
     targetX = 0;
     spare = 0;
-    $('hud-level').textContent = `Level ${save.level}`;
+    $('hud-level').textContent = `Level ${SS.levelOf(save)}`;
     show('playing');
     banner(`vs ${opponent().name}`);
   }
 
   function finish() {
     const won = game.status === 'won';
-    const level = save.level;
+    const level = SS.levelOf(save);
     const coins = SS.finishLevel(save, game);
     store();
     $('result-title').textContent = won ? 'Touchdown!' : 'Sacked!';
@@ -136,7 +138,7 @@
       ? `You cleared level ${level} with ${game.squad} players standing.`
       : `You took down ${game.kills} defenders. You stay on level ${level}, so spend your coins and try again.`;
     $('result-coins').textContent = coins;
-    $('again').textContent = won ? `Play level ${save.level}` : 'Try again';
+    $('again').textContent = won ? `Play level ${SS.levelOf(save)}` : 'Try again';
     show('result');
   }
 
