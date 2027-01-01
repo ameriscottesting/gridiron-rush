@@ -2,6 +2,8 @@
 
 An American football squad game for Android with endless random levels and no ads. It is free and always will be.
 
+![Team picker, menu and a level on Android](docs/screenshots.png)
+
 Pick your team. Your players stand at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
 
 - **Gates** change your squad: `+8`, `×2`, faster throws, stronger throws. Red gates cost you players. Hitting a plus gate raises its number.
