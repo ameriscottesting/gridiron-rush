@@ -142,6 +142,8 @@
     let myPicture = null;
     let accents = [];
     let ratio = 1;
+    let sharpest = 2; // drawing pixels per screen pixel, at most
+    let pace = 1 / 60; // the usual time between frames
     const jolt = { x: 0, y: 0 };
     let W = 0;
     let H = 0;
@@ -344,16 +346,27 @@
         const h = SS.hashSeed('flash', beat, i);
         const side = h % 2 ? 1 : -1;
         const row = (h >> 3) % 7;
-        const p = at(side * (8.3 + row * 0.85), 4 + ((h >> 6) % 40));
+        const p = at(side * (8.3 + row * 0.85), 14 + ((h >> 6) % 34));
         const r = unit * p.s * 0.6;
         c.drawImage(white, p.x - r, p.y - unit * p.s * (1.7 + row) - r, r * 2, r * 2);
       }
       c.globalCompositeOperation = 'source-over';
     }
 
+    // A phone that cannot keep up gets a slightly softer picture instead of a
+    // jerky one.
+    function keepUp(dt) {
+      if (dt <= 0) return;
+      pace += (dt - pace) * 0.02;
+      if (pace < 1 / 42 || sharpest <= 1) return;
+      sharpest = Math.max(1, Math.min(sharpest, ratio) - 0.25);
+      pace = 1 / 60;
+      resize();
+    }
+
     function resize() {
       lit = null;
-      ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+      ratio = Math.min(sharpest, globalThis.devicePixelRatio || 1);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
       canvas.width = Math.round(W * ratio);
@@ -844,6 +857,7 @@
     }
 
     function draw(g, dt) {
+      keepUp(dt);
       if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
       const theme = THEMES[g.level.theme];
       scroll += SS.CONFIG.scrollSpeed * dt;
