@@ -62,6 +62,7 @@
         if (fx.type === 'boom' && ready('boom', 0.12)) hiss(0.14, 0.25, 0.35);
         if (fx.type === 'hurt' && ready('hurt', 0.1)) tone('square', 180, 60, 0.08, 0.16);
         if (fx.type === 'gate' && ready('gate', 0)) tune(fx.good ? [520, 780] : [300, 200], 'square', 0.07);
+        if (fx.type === 'card' && ready('card', 0.06)) tone('triangle', 620, 940, 0.09, 0.1);
         if (fx.type === 'ball' && ready('ball', 0)) tune([440, 660, 880], 'triangle', 0.07);
         if (fx.type === 'whistle' && ready('whistle', 0)) for (const d of [0, 0.16]) tone('square', 2300, 2150, 0.05, 0.14, d);
         if (fx.type === 'boss' && ready('boss', 0)) tune([110, 104, 98], 'sawtooth', 0.22);

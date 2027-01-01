@@ -60,3 +60,18 @@ test('tougher enemies are introduced gradually', () => {
   assert.deepEqual(kinds(1), ['boss', 'runner']);
   assert.deepEqual(kinds(3), ['boss', 'brute', 'runner', 'sprinter']);
 });
+
+test('every level has split fields, with the cards and the crowd on different halves', () => {
+  for (const n of numbers) {
+    const { events } = SS.generateLevel(n, 6);
+    const rows = events.filter((e) => e.type === 'cards');
+    assert.ok(rows.length >= 3, `level ${n}`);
+    for (const row of rows) {
+      const crowd = events.find((e) => e.type === 'wave' && e.t === row.t).enemies;
+      assert.ok(crowd.length >= 40 && crowd.length <= 170, `level ${n} crowd of ${crowd.length}`);
+      assert.ok(crowd.every((e) => e.x * row.side < 0), `level ${n} keeps them apart`);
+      assert.ok(row.cards.every((card) => card.value >= 1 && card.limit > card.value));
+    }
+    assert.ok(events.find((e) => e.boss).enemies.length > 40, 'the boss brings a crowd');
+  }
+});

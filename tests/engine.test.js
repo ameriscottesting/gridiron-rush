@@ -141,3 +141,30 @@ test('upgrades change the starting squad and throws', () => {
   assert.equal(g.squad, SS.CONFIG.startSquad + 3);
   assert.ok(g.damageMul > 1.39 && g.rateMul > 1.09);
 });
+
+const cards = (side, count, extra = {}) => ({
+  t: 0, type: 'cards', side, charge: 1e9, cards: Array.from({ length: count }, () => ({ value: 1, limit: 3 })), ...extra,
+});
+
+test('each plus card adds players, but only on its own half of the field', () => {
+  assert.equal(run(arena([cards(1, 5)]), 9, 3).squad, 9);
+  assert.equal(run(arena([cards(1, 5)]), 9, -3).squad, 4);
+});
+
+test('hitting plus cards raises them up to their limit', () => {
+  assert.equal(run(arena([cards(1, 2, { charge: 1 })]), 9, 3).squad, 10);
+});
+
+test('a strong ball keeps going until its strength is used up', () => {
+  const line = Array.from({ length: 8 }, (_, i) => ({ kind: 'runner', x: 0, z: i, hp: 1, power: 1 }));
+  const g = arena([wave(...line)]);
+  Object.assign(g, { squad: 1, damageMul: 5, cooldown: 4 });
+  while (g.throws.length === 0) SS.stepGame(g, DT, 0);
+  g.cooldown = 99;
+  assert.equal(run(g, 1, 0).kills, 5);
+});
+
+test('a big crowd getting through costs its total strength, not one player each', () => {
+  const crowd = Array.from({ length: 10 }, () => ({ kind: 'runner', x: 4, z: 0, hp: 1e6, power: 0.25, lane: true }));
+  assert.equal(run(arena([wave(...crowd)]), 10, -3).squad, 2);
+});

@@ -7,6 +7,7 @@ An American football squad game for Android with endless random levels and no ad
 Pick your team, or stay with New England. Your players stand at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
 
 - **Gates** change your squad: `+8`, `×2`, faster throws, stronger throws. Red gates cost you players. Hitting a plus gate raises its number.
+- **Split fields:** a row of `+1` cards on one half, a packed crowd on the other. Collect cards to grow, or fight before the crowd arrives. Hitting a card raises its number. The last one brings the boss.
 - **Crates** hold the next football: old leather, pro, green, blue, purple, red and finally gold. Break one before it reaches you. From level 12 on, every level has enough crates to reach gold.
 - **Opponents** change every level, and you meet all 31 other teams before one comes back. A giant lineman ends every level. Don't let him reach you.
 - **Coins** buy permanent upgrades. If you lose, you keep your level and still earn some coins.
@@ -35,7 +36,7 @@ npm test
 
 There is nothing to install first. The tests cover:
 
-- **Rules:** gates, footballs, opponents, crates, winning and losing.
+- **Rules:** gates, split fields, footballs, opponents, crates, winning and losing.
 - **Levels:** the same seed always gives the same level, and every pair of gates has a good choice.
 - **Teams:** you never play yourself, and the two jerseys on the field never look alike.
 - **Balance:** a simple bot plays hundreds of random levels to check that early ones can be won without upgrades, very high ones can be won with them, and a career of 60 levels never gets stuck.
