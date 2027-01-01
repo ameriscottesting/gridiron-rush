@@ -51,8 +51,9 @@ rows = b''.join(b'\0' + b''.join(b'\xc6\x0c\x30' if abs(x - 100) + abs(y - 100) 
 open('smoke/diamond.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 200, 200, 8, 2, 0, 0, 0))
     + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 PY
-adb push smoke/diamond.png /sdcard/Download/diamond.png
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/diamond.png > /dev/null
+adb shell mkdir -p /sdcard/Pictures
+adb push smoke/diamond.png /sdcard/Pictures/diamond.png
+adb shell content call --uri content://media --method scan_volume --arg external_primary # tells Android about it
 
 adb install -r "$APK"
 # Otherwise Android shows a "viewing full screen" tip over the game.
@@ -60,8 +61,6 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity"
 wait_for menu 1
-sleep 2
-adb exec-out screencap -p > smoke/menu.png
 
 read -r W H < <(adb shell wm size | tail -1 | sed -E 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/')
 tap_on 'New England' # opens the team picker
@@ -70,11 +69,13 @@ sleep 2
 adb exec-out screencap -p > smoke/teams.png
 tap_on 'New England'
 wait_for menu 2
+sleep 2
+adb exec-out screencap -p > smoke/menu.png
 
 tap_on 'Add helmet picture'
 sleep 3
 adb exec-out screencap -p > smoke/picker.png
-tap_on 'diamond.png'
+tap_on 'Photo taken' # the only picture on the emulator
 wait_for picture 1
 sleep 2
 adb exec-out screencap -p > smoke/picture.png
