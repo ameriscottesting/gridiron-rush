@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
@@ -13,13 +14,21 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 
 /** Shows the game, which lives in assets/game, full screen. */
 public class MainActivity extends Activity {
     private static final int PICK_PICTURE = 1;
+    private static final int LARGEST_PICTURE = 30_000_000;
 
     private WebView web;
     private ValueCallback<Uri[]> picked;
+    private boolean loaded;
+    private String waiting; // a picture to hand over once the page has loaded
 
     @Override
     protected void onCreate(Bundle state) {
@@ -58,6 +67,13 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                loaded = true;
+                handOver();
+            }
+        });
         setContentView(web);
         web.loadUrl("file:///android_asset/game/index.html");
     }
@@ -87,9 +103,43 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_PICTURE || picked == null) return;
+        if (request != PICK_PICTURE) return;
+        if (picked == null) { // Android restarted this screen while the picker was open
+            if (result == RESULT_OK && data != null && data.getData() != null) bring(data.getData());
+            return;
+        }
         picked.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
         picked = null;
+    }
+
+    /** Reads a picture for a page that no longer remembers asking for it. */
+    private void bring(Uri uri) {
+        new Thread(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return;
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] part = new byte[65536];
+                for (int n; (n = in.read(part)) > 0; ) {
+                    out.write(part, 0, n);
+                    if (out.size() > LARGEST_PICTURE) return;
+                }
+                String picture = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                runOnUiThread(() -> {
+                    waiting = picture;
+                    handOver();
+                });
+            } catch (IOException | SecurityException e) {
+                Log.w("GridironRush", "Could not read the picture", e);
+            }
+        }).start();
+    }
+
+    private void handOver() {
+        if (!loaded || waiting == null || isDestroyed()) return;
+        // The page may still be starting, so it also looks for this when it is ready.
+        web.evaluateJavascript("globalThis.pickedPicture = '" + waiting + "';"
+                + "globalThis.gridironPicture && gridironPicture()", null);
+        waiting = null;
     }
 
     @Override
