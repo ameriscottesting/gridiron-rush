@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -28,11 +29,15 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picked;
     private boolean loaded;
-    private String waiting; // a picture to hand over once the page has loaded
+
+    // These outlive a restart of the screen.
+    private static MainActivity current;
+    private static String waiting; // the chosen picture, until the page has saved it
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        current = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -43,6 +48,12 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true); // saved progress
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setTextZoom(100);
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void pictureDone() {
+                runOnUiThread(() -> waiting = null);
+            }
+        }, "gridironApp");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
@@ -104,15 +115,14 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != PICK_PICTURE) return;
-        if (picked == null) { // Android restarted this screen while the picker was open
-            if (result == RESULT_OK && data != null && data.getData() != null) bring(data.getData());
-            return;
-        }
-        picked.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        // The page gets the picture from handOver, which also works when Android
+        // restarts this screen before, during or after the choice.
+        if (picked != null) picked.onReceiveValue(null);
         picked = null;
+        if (result == RESULT_OK && data != null && data.getData() != null) bring(data.getData());
     }
 
-    /** Reads a picture for a page that no longer remembers asking for it. */
+    /** Reads the chosen picture and gives it to whichever screen is open by then. */
     private void bring(Uri uri) {
         new Thread(() -> {
             try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -126,7 +136,7 @@ public class MainActivity extends Activity {
                 String picture = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                 runOnUiThread(() -> {
                     waiting = picture;
-                    handOver();
+                    if (current != null) current.handOver();
                 });
             } catch (IOException | SecurityException e) {
                 Log.w("GridironRush", "Could not read the picture", e);
@@ -135,11 +145,10 @@ public class MainActivity extends Activity {
     }
 
     private void handOver() {
-        if (!loaded || waiting == null || isDestroyed()) return;
+        if (!loaded || waiting == null) return;
         // The page may still be starting, so it also looks for this when it is ready.
         web.evaluateJavascript("globalThis.pickedPicture = '" + waiting + "';"
                 + "globalThis.gridironPicture && gridironPicture()", null);
-        waiting = null;
     }
 
     @Override
@@ -156,6 +165,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        loaded = false;
+        if (current == this) current = null;
         web.destroy();
         super.onDestroy();
     }

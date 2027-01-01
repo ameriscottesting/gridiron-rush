@@ -240,10 +240,11 @@
       if (!opened[team]) delete pictures[team];
       banner('That picture did not work');
     }
+    globalThis.gridironApp?.pictureDone();
     if (mode === 'menu') openMenu();
   }
-  // Android can restart the app's screen while a picture is being chosen. The
-  // app then leaves the picture in pickedPicture and calls this.
+  // The Android app leaves the chosen picture in pickedPicture and calls this. It
+  // keeps the picture until pictureDone, because Android can restart the screen.
   globalThis.gridironPicture = function () {
     const picked = globalThis.pickedPicture;
     globalThis.pickedPicture = null;
