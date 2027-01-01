@@ -4,11 +4,11 @@
   const DEPTH = 21;
   // Day, late afternoon, snow, night and rain. They take turns by level.
   const THEMES = [
-    { sky: ['#3f8fdc', '#cfe8fb'], grass: ['#4b9440', '#3f8536'], stand: '#5b6474', line: 'rgba(255,255,255,.85)', dark: 0 },
-    { sky: ['#5b4a8a', '#ffb877'], grass: ['#5c8f3a', '#4f8032'], stand: '#5a4a5c', line: 'rgba(255,246,225,.85)', dark: 0.08 },
-    { sky: ['#9fb4c8', '#eef4f9'], grass: ['#dfe8ee', '#cfdbe3'], stand: '#6a7686', line: 'rgba(60,110,190,.6)', dark: 0, fall: 'snow' },
-    { sky: ['#070b1c', '#25335f'], grass: ['#2f7a3a', '#276c32'], stand: '#232a3e', line: 'rgba(255,255,255,.9)', dark: 0.1 },
-    { sky: ['#4a5560', '#98a4ae'], grass: ['#3f7440', '#376838'], stand: '#454d58', line: 'rgba(240,245,250,.75)', dark: 0.12, fall: 'rain' },
+    { sky: ['#3f8fdc', '#cfe8fb'], grass: ['#4b9440', '#3f8536'], stand: '#5b6474', line: 'rgba(255,255,255,.85)', dark: 0, haze: '#d6ecff', edge: 0.35, blade: 'rgba(20,70,20,.35)' },
+    { sky: ['#5b4a8a', '#ffb877'], grass: ['#5c8f3a', '#4f8032'], stand: '#5a4a5c', line: 'rgba(255,246,225,.85)', dark: 0.08, haze: '#ffc890', edge: 0.5, blade: 'rgba(40,60,10,.4)' },
+    { sky: ['#9fb4c8', '#eef4f9'], grass: ['#dfe8ee', '#cfdbe3'], stand: '#6a7686', line: 'rgba(60,110,190,.6)', dark: 0, fall: 'snow', haze: '#f4f8fc', edge: 0.3, blade: 'rgba(70,110,80,.45)' },
+    { sky: ['#070b1c', '#25335f'], grass: ['#2f7a3a', '#276c32'], stand: '#232a3e', line: 'rgba(255,255,255,.9)', dark: 0.1, haze: '#3c4d86', edge: 0.72, blade: 'rgba(5,35,10,.5)' },
+    { sky: ['#4a5560', '#98a4ae'], grass: ['#3f7440', '#376838'], stand: '#454d58', line: 'rgba(240,245,250,.75)', dark: 0.12, fall: 'rain', haze: '#aab4bd', edge: 0.6, blade: 'rgba(15,45,15,.45)' },
   ];
   const SHEET = { runner: 'player-front', sprinter: 'player-front', brute: 'player-heavy', boss: 'player-heavy' };
   const FEET = 0.934; // where the feet are in a player image, from the top
@@ -104,6 +104,8 @@
     return s;
   }
 
+  const SEAT = 24; // pixels per field unit in a slice of the stands
+  const FANS = 24;
   const MOST_SPARKS = 200;
   const MOST_BODIES = 36;
   const MOST_NUMBERS = 12;
@@ -111,9 +113,18 @@
   SS.createRenderer = function (canvas, images) {
     const shadow = makeShadow();
     const gold = makeGlow('#ffc52e');
+    const flake = makeGlow('#eef6ff');
     const white = makeGlow('#fff3c4');
     const glows = SS.BALLS.map((b) => makeGlow(b.glow));
     const streaks = SS.BALLS.map((b) => makeStreak(b.glow));
+    let board = null; // the scoreboard, redrawn when the teams change
+    let endStand = null;
+    let fans = [];
+    let mist = null;
+    let edges = null;
+    let lit = null; // the theme that mist and edges were made for
+    // What sits in each seat, worked out once.
+    const seats = Array.from({ length: 4096 }, (_, i) => SS.hashSeed('seat', i));
     let mineGold = [];
     let sparks = []; // glowing bits
     let bodies = []; // defenders sent flying
@@ -131,6 +142,8 @@
     let myPicture = null;
     let accents = [];
     let ratio = 1;
+    let sharpest = 2; // drawing pixels per screen pixel, at most
+    let pace = 1 / 60; // the usual time between frames
     const jolt = { x: 0, y: 0 };
     let W = 0;
     let H = 0;
@@ -158,11 +171,202 @@
       }
       theirKit = kit;
       crowd = [team.jersey, team.jersey, team.helmet, '#d8d2c8', '#8d8a90', '#3c3f4a', kit.jersey, kit.number];
+      fans = [-1, 1].map((side) => Array.from({ length: FANS }, (_, n) => makeFans(side, n)));
+      board = scoreboard(team, opponent, kit);
+      endStand = null;
       accents = [team.sleeve, team.number, team.helmet, '#ffffff'].filter((color) => SS.colorGap(color, team.jersey) > 90);
     }
 
+    function picture(w, h, paint) {
+      const s = document.createElement('canvas');
+      s.width = w;
+      s.height = h;
+      paint(s.getContext('2d'));
+      return s;
+    }
+
+    // One slice of the stands, eight rows high. Drawing ready-made slices is
+    // many times faster than drawing every fan in every frame.
+    function makeFans(side, n) {
+      const wide = Math.round(SEAT * 7);
+      const tall = Math.round(SEAT * 8.6);
+      return picture(wide, tall, (b) => {
+        for (let row = 7; row >= 0; row--) {
+          const h = SS.hashSeed('fan', side, n, row);
+          if (h % 9 === 0) continue;
+          const x = (0.5 + row * 0.85) * SEAT;
+          const at = side < 0 ? wide - x : x;
+          const y = tall - (1.02 * row + 0.7 + (h % 5) * 0.03) * SEAT;
+          b.fillStyle = crowd[h % crowd.length];
+          b.fillRect(at - SEAT * 0.3, y, SEAT * 0.6, SEAT * 0.62);
+          b.fillStyle = ['#c98d63', '#8a5636', '#e0a880'][h % 3];
+          b.fillRect(at - SEAT * 0.15, y - SEAT * 0.3, SEAT * 0.3, SEAT * 0.32);
+        }
+      });
+    }
+
+    function scoreboard(team, opponent, kit) {
+      return picture(480, 170, (b) => {
+        b.fillStyle = '#0c0f16';
+        b.fillRect(0, 0, 480, 170);
+        b.strokeStyle = '#4b5364';
+        b.lineWidth = 10;
+        b.strokeRect(5, 5, 470, 160);
+        b.textAlign = 'center';
+        b.textBaseline = 'middle';
+        [[team, team], [opponent, kit]].forEach(([who, colors], i) => {
+          const y = 20 + i * 68;
+          b.fillStyle = colors.jersey;
+          b.fillRect(20, y, 440, 62);
+          b.fillStyle = colors.number;
+          b.font = '900 46px system-ui, Roboto, sans-serif';
+          b.fillText(who.name.toUpperCase(), 240, y + 33, 420);
+        });
+      });
+    }
+
+    // The far end of the stadium, full of people.
+    function makeEndStand(theme) {
+      return picture(512, 128, (b) => {
+        b.fillStyle = theme.stand;
+        b.fillRect(0, 0, 512, 128);
+        for (let y = 6; y < 124; y += 8) {
+          for (let x = (y % 16) / 4; x < 512; x += 8) {
+            const h = SS.hashSeed('end', x, y);
+            if (h % 7 === 0) continue;
+            b.fillStyle = crowd[h % crowd.length];
+            b.fillRect(x, y, 6, 6);
+            b.fillStyle = ['#c98d63', '#8a5636', '#e0a880'][h % 3];
+            b.fillRect(x + 1.5, y - 3, 3, 3);
+          }
+        }
+        const dim = b.createLinearGradient(0, 0, 0, 128);
+        dim.addColorStop(0, 'rgba(8,12,24,.55)');
+        dim.addColorStop(1, 'rgba(8,12,24,.15)');
+        b.fillStyle = dim;
+        b.fillRect(0, 0, 512, 128);
+      });
+    }
+
+    function farEnd(theme) {
+      endStand ||= makeEndStand(theme);
+      const p = at(0, 95);
+      const u = unit * p.s;
+      c.drawImage(endStand, p.x - u * 16, p.y - u * 7, u * 32, u * 7.2);
+      const w = u * 15;
+      const h = (w * board.height) / board.width;
+      c.fillStyle = '#2b303b';
+      for (const side of [-1, 1]) c.fillRect(p.x + side * w * 0.32 - u * 0.3, p.y - u * 9, u * 0.6, u * 3);
+      c.drawImage(board, p.x - w / 2, p.y - u * 8.4 - h, w, h);
+    }
+
+    // Haze in the distance and darker corners, which give the field depth.
+    function makeAir(theme) {
+      const far = at(0, 95).y;
+      mist = picture(4, 128, (b) => {
+        const g = b.createLinearGradient(0, 0, 0, 128);
+        g.addColorStop(0, `${theme.haze}00`);
+        g.addColorStop(0.3, `${theme.haze}99`);
+        g.addColorStop(1, `${theme.haze}00`);
+        b.fillStyle = g;
+        b.fillRect(0, 0, 4, 128);
+      });
+      mist.top = far - H * 0.06;
+      mist.tall = H * 0.3;
+      edges = picture(64, 128, (b) => {
+        const g = b.createRadialGradient(32, 76, 26, 32, 70, 84);
+        g.addColorStop(0, 'rgba(0,0,10,0)');
+        g.addColorStop(1, `rgba(0,0,10,${theme.edge})`);
+        b.fillStyle = g;
+        b.fillRect(0, 0, 64, 128);
+      });
+      lit = theme;
+    }
+
+    // Players waiting their turn along both sidelines.
+    function sidelines() {
+      const gap = 5.5;
+      const first = Math.floor(scroll / gap);
+      for (let i = 9; i >= -1; i--) {
+        const id = first + i;
+        const z = id * gap - scroll;
+        for (const side of [-1, 1]) {
+          const h = seats[(((id * 2 + (side > 0 ? 1 : 0)) % 4096) + 4096) % 4096];
+          if (h % 4 === 0) continue;
+          const looks = side < 0 ? mine : theirs['player-front'].looks;
+          sprite(looks[h % looks.length], side * (6.35 + (h % 3) * 0.16), z + (h % 7) * 0.3, 0.95, (h >> 4) & 7);
+        }
+      }
+    }
+
+    // Blades of grass, yard by yard, so the field does not look painted on.
+    function blades(theme) {
+      c.strokeStyle = theme.blade;
+      c.lineWidth = 1;
+      c.beginPath();
+      const first = Math.floor(scroll / 0.5);
+      for (let i = 0; i < 56; i++) {
+        const id = (((first + i) % 4096) + 4096) % 4096;
+        const z = (first + i) * 0.5 - scroll - 5;
+        for (let k = 0; k < 2; k++) {
+          const h = seats[(id * 2 + k) % 4096];
+          const p = at(((h % 1000) / 1000 - 0.5) * 10, z);
+          const u = unit * p.s * 0.2;
+          c.moveTo(p.x, p.y); c.lineTo(p.x + u * 0.4, p.y - u);
+          c.moveTo(p.x + u, p.y); c.lineTo(p.x + u * 0.7, p.y - u * 0.9);
+        }
+      }
+      c.stroke();
+    }
+
+    function beams(theme) {
+      if (!theme.dark) return;
+      c.globalCompositeOperation = 'lighter';
+      for (const side of [-1, 1]) {
+        const p = at(side * 15, 30);
+        const u = unit * p.s;
+        const y = p.y - u * 15;
+        const g = c.createLinearGradient(p.x, y, W / 2 - side * W * 0.1, H * 0.7);
+        g.addColorStop(0, 'rgba(255,248,215,.13)');
+        g.addColorStop(1, 'rgba(255,248,215,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(p.x - u, y); c.lineTo(p.x + u, y);
+        c.lineTo(W / 2 + side * W * 0.34, H * 0.72); c.lineTo(W / 2 - side * W * 0.5, H * 0.72);
+        c.fill();
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    // Camera flashes up in the stands.
+    function flashes() {
+      const beat = Math.floor(clock * 7);
+      c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 2; i++) {
+        const h = SS.hashSeed('flash', beat, i);
+        const side = h % 2 ? 1 : -1;
+        const row = (h >> 3) % 7;
+        const p = at(side * (8.3 + row * 0.85), 14 + ((h >> 6) % 34));
+        const r = unit * p.s * 0.6;
+        c.drawImage(white, p.x - r, p.y - unit * p.s * (1.7 + row) - r, r * 2, r * 2);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    // A phone that cannot keep up gets a slightly softer picture instead of a
+    // jerky one.
+    function keepUp(dt) {
+      if (dt <= 0) return;
+      pace += (dt - pace) * 0.02;
+      if (pace < 1 / 42 || sharpest <= 1) return;
+      sharpest = Math.max(1, Math.min(sharpest, ratio) - 0.25);
+      pace = 1 / 60;
+      resize();
+    }
+
     function resize() {
-      ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+      lit = null;
+      ratio = Math.min(sharpest, globalThis.devicePixelRatio || 1);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
       canvas.width = Math.round(W * ratio);
@@ -199,29 +403,26 @@
           const id = first + i;
           const z = id * 1.5 - scroll;
           if (z < near) continue;
-          const step = z > 30 ? 2 : 1;
-          if (step === 2 && id % 2) continue;
-          for (let row = 0; row < 8; row++) {
-            const h = SS.hashSeed(id, row, side);
-            if (h % 9 === 0) continue;
-            const p = at(side * (8.1 + row * 0.85), z + (h % 5) * 0.1);
-            if (p.x < -8 || p.x > W + 8) break;
-            const u = unit * p.s;
-            const cheer = Math.max(0, Math.sin(clock * 5 + (h % 63) / 10)) * 0.16;
-            const y = p.y - u * (1.2 + row * 1.02 + cheer);
-            c.fillStyle = crowd[h % crowd.length];
-            c.fillRect(p.x - u * 0.3, y, u * 0.6, u * 0.62);
-            c.fillStyle = ['#c98d63', '#8a5636', '#e0a880'][h % 3];
-            c.fillRect(p.x - u * 0.15, y - u * 0.3, u * 0.3, u * 0.32);
-          }
+          if (z > 40 && id % 2) continue;
+          const p = at(side * 8.1, z);
+          const u = unit * p.s;
+          const fan = fans[side < 0 ? 0 : 1][seats[((id % 4096) + 4096) % 4096] % FANS];
+          const w = u * (fan.width / SEAT);
+          const x = p.x - u * 0.5;
+          const left = side < 0 ? p.x + u * 0.5 - w : x;
+          if (left > W || left + w < 0) continue;
+          // They cheer in a wave that runs along the stands.
+          const cheer = Math.max(0, Math.sin(clock * 4 + id * 0.5)) * 0.2;
+          c.drawImage(fan, left, p.y - u * (fan.height / SEAT + 0.5 + cheer), w, u * (fan.height / SEAT));
         }
         // The padded wall in front of the seats wears your colours.
-        const w = (p) => p.y - unit * p.s * 1.1;
+        const w = (p) => p.y - unit * p.s * 0.6;
         c.fillStyle = myKit.jersey;
         c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(b.x, w(b)); c.lineTo(a.x, w(a)); c.fill();
         c.strokeStyle = accents[0];
         c.lineWidth = 2;
         c.beginPath(); c.moveTo(a.x, w(a)); c.lineTo(b.x, w(b)); c.stroke();
+        if (theme.fall === 'snow') strip(side * 6.5, side * 7.5, near, far, '#f7fbff');
       }
     }
 
@@ -264,6 +465,7 @@
       sky.addColorStop(1, theme.sky[1]);
       c.fillStyle = sky;
       c.fillRect(0, 0, W, at(0, 95).y + 1);
+      farEnd(theme);
       floodlights(theme);
       const far = at(0, 95).y;
       c.fillStyle = theme.grass[0];
@@ -301,6 +503,7 @@
           }
         }
       }
+      blades(theme);
       // Your own picture is painted on the 50 yard line.
       for (let i = 16; myPicture && i >= -2; i--) {
         const id = first + i;
@@ -318,6 +521,12 @@
       strip(5, 5.7, -6, 95, '#f5f5f5');
       stands(theme);
       goalPosts(88);
+      if (lit !== theme) { makeAir(theme); endStand = null; }
+      c.drawImage(mist, 0, mist.top, W, mist.tall);
+      c.drawImage(edges, 0, 0, W, H);
+      beams(theme);
+      flashes();
+      sidelines();
     }
 
     function weather(theme) {
@@ -327,13 +536,25 @@
       c.fillStyle = 'rgba(255,255,255,.9)';
       c.lineWidth = 1;
       c.beginPath();
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 110; i++) {
         const h = SS.hashSeed('w', i);
         const speed = snow ? 60 + (h % 50) : 700 + (h % 300);
         const x = ((h % 997) / 997) * W + (snow ? Math.sin(clock + i) * 12 : 0);
         const y = (((h >>> 10) % 991) / 991 * H + clock * speed) % H;
-        if (snow) c.fillRect(x, y, 2 + (h % 2), 2 + (h % 2));
-        else { c.moveTo(x, y); c.lineTo(x - 2, y + 15); }
+        const near = i % 6 === 0;
+        if (snow && near) c.drawImage(flake, x - 7, y - 7, 14, 14);
+        else if (snow) c.fillRect(x, y, 2 + (h % 2), 2 + (h % 2));
+        else { c.moveTo(x, y); c.lineTo(x - 2, y + (near ? 26 : 14)); }
+      }
+      if (!snow) {
+        for (let i = 0; i < 26; i++) { // drops landing on the field
+          const h = SS.hashSeed('drop', i, Math.floor(clock * 5 + i * 0.37));
+          const k = (clock * 5 + i * 0.37) % 1;
+          const p = at(((h % 997) / 997 - 0.5) * 11, ((h >>> 10) % 30) - 3);
+          const r = unit * p.s * 0.45 * k;
+          c.moveTo(p.x + r, p.y);
+          c.ellipse(p.x, p.y, r, r * 0.35, 0, 0, 6.28);
+        }
       }
       c.stroke();
     }
@@ -343,7 +564,7 @@
       const h = unit * p.s * size * 2.3;
       const fw = img.width / 8;
       const w = (h * fw) / img.height;
-      c.drawImage(shadow, p.x - w * 0.33, p.y - h * 0.065, w * 0.8, h * 0.13);
+      c.drawImage(shadow, p.x - w * 0.3, p.y - h * 0.075, w * 1.05, h * 0.15);
       c.drawImage(img, (frame & 7) * fw, 0, fw, img.height, p.x - w / 2, p.y - h * FEET, w, h);
       if (extra) c.drawImage(extra, (frame & 7) * fw, 0, fw, img.height, p.x - w / 2, p.y - h * FEET, w, h);
       return { x: p.x, y: p.y - h * FEET, w, h };
@@ -438,7 +659,7 @@
     function drawEnemy(e, time) {
       const kit = theirs[SHEET[e.kind]];
       const frame = Math.floor(time * e.speed * (e.kind === 'boss' ? 2.2 : 1.9) + e.id * 3);
-      const r = sprite(e.hit > 0 ? kit.flash : kit.looks[e.id % 3], e.x, e.z, e.size * 1.15, frame);
+      const r = sprite(e.hit > 0 ? kit.flash : kit.looks[e.id % 3], e.x, e.z, e.size * 1.32, frame);
       if (e.size > 1.2) {
         const w = r.w * 0.6;
         const h = Math.max(3, r.h * 0.03);
@@ -469,7 +690,7 @@
         c.globalCompositeOperation = 'source-over';
       }
       const shine = golden > 0.12;
-      for (const s of spots) sprite((shine && (s.i * 7) % 3 === 0 ? mineGold : mine)[s.i % 4], s.x, s.z, 0.92, Math.floor(clock * 14 + s.i * 3), held[g.ball]);
+      for (const s of spots) sprite((shine && (s.i * 7) % 3 === 0 ? mineGold : mine)[s.i % 4], s.x, s.z, 1.08, Math.floor(clock * 14 + s.i * 3), held[g.ball]);
       if (g.squad > 0) {
         const p = at(g.x, 0);
         label(String(g.squad), p.x, p.y - unit * (radius * 1.1 + 2.9), unit * 1.05, '#fff');
@@ -636,6 +857,7 @@
     }
 
     function draw(g, dt) {
+      keepUp(dt);
       if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
       const theme = THEMES[g.level.theme];
       scroll += SS.CONFIG.scrollSpeed * dt;
