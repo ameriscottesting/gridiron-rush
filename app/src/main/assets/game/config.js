@@ -7,25 +7,25 @@
     roadHalf: 5,
     spawnZ: 55,
     scrollSpeed: 9,
-    bulletSpeed: 60,
-    bulletRange: 46,
+    throwSpeed: 60,
+    throwRange: 46,
     maxStreams: 10,
     maxSquad: 999,
     moveSpeed: 20,
     startSquad: 4,
   };
 
-  // Weapons are ordered: each crate you break gives you the next one.
-  SS.WEAPONS = [
-    { id: 'pistol', name: 'Pistol', rate: 3, damage: 1, pellets: 1, pierce: 0, splash: 0, color: '#ffe27a' },
-    { id: 'smg', name: 'SMG', rate: 6, damage: 0.75, pellets: 1, pierce: 0, splash: 0, color: '#ffd24a' },
-    { id: 'rifle', name: 'Rifle', rate: 5, damage: 1.2, pellets: 1, pierce: 0, splash: 0, color: '#ffb13d' },
-    { id: 'shotgun', name: 'Shotgun', rate: 2.6, damage: 1, pellets: 3, pierce: 0, splash: 0, color: '#ff8c4a' },
-    { id: 'minigun', name: 'Minigun', rate: 10, damage: 0.95, pellets: 1, pierce: 0, splash: 0, color: '#ff6a5a' },
-    { id: 'laser', name: 'Laser', rate: 6.5, damage: 1.5, pellets: 1, pierce: 2, splash: 0, color: '#6affea' },
-    { id: 'rocket', name: 'Rockets', rate: 3, damage: 3.4, pellets: 1, pierce: 0, splash: 1.6, color: '#ff7af0' },
+  // Footballs are ordered: each crate you break gives you the next one.
+  SS.BALLS = [
+    { id: 'leather', name: 'Old leather', rate: 3, damage: 1, count: 1, pierce: 0, splash: 0, color: '#8a5a34', laces: '#e8d5b5' },
+    { id: 'pro', name: 'Pro', rate: 4.5, damage: 1, count: 1, pierce: 0, splash: 0, color: '#b5502a', laces: '#ffffff' },
+    { id: 'green', name: 'Green', rate: 5, damage: 1.2, count: 1, pierce: 0, splash: 0, color: '#35d04f', laces: '#ffffff' },
+    { id: 'blue', name: 'Blue', rate: 2.6, damage: 1, count: 3, pierce: 0, splash: 0, color: '#2f8bff', laces: '#ffffff' },
+    { id: 'purple', name: 'Purple', rate: 10, damage: 0.95, count: 1, pierce: 0, splash: 0, color: '#b455ff', laces: '#ffffff' },
+    { id: 'red', name: 'Red', rate: 6.5, damage: 1.5, count: 1, pierce: 2, splash: 0, color: '#ff3b3b', laces: '#ffffff' },
+    { id: 'gold', name: 'Gold', rate: 3, damage: 3.4, count: 1, pierce: 0, splash: 1.6, color: '#ffcf2e', laces: '#fffbe0' },
   ];
-  SS.weaponDps = (w) => w.rate * w.damage * w.pellets;
+  SS.ballDps = (b) => b.rate * b.damage * b.count;
 
   SS.ENEMIES = {
     runner: { hp: 1, speed: 7, radius: 0.55, power: 1, size: 1 },
@@ -35,9 +35,9 @@
   };
 
   SS.UPGRADES = {
-    squad: { name: 'Starting soldiers', max: 15, base: 40, growth: 1.4, describe: (l) => `Start with ${SS.CONFIG.startSquad + l}` },
-    damage: { name: 'Firepower', max: 15, base: 50, growth: 1.4, describe: (l) => `+${l * 8}% damage` },
-    rate: { name: 'Fire rate', max: 15, base: 50, growth: 1.4, describe: (l) => `+${l * 5}% speed` },
+    squad: { name: 'Starting players', max: 15, base: 40, growth: 1.4, describe: (l) => `Start with ${SS.CONFIG.startSquad + l}` },
+    damage: { name: 'Arm strength', max: 15, base: 50, growth: 1.4, describe: (l) => `+${l * 8}% damage` },
+    rate: { name: 'Quick release', max: 15, base: 50, growth: 1.4, describe: (l) => `+${l * 5}% speed` },
   };
   SS.upgradeCost = (id, level) => {
     const u = SS.UPGRADES[id];

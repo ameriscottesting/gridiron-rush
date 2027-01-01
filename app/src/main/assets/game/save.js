@@ -1,7 +1,7 @@
 // Saved progress. Anything damaged or missing falls back to a safe value.
 (function () {
   const SS = (globalThis.SS = globalThis.SS || {});
-  const KEY = 'squad-surge-save';
+  const KEY = 'gridiron-rush-save';
   const whole = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : fallback);
 
   SS.cleanSave = function (raw, newSeed = 1) {
@@ -14,6 +14,7 @@
       coins: whole(s.coins, 0, Number.MAX_SAFE_INTEGER, 0),
       seed: whole(s.seed, 0, 4294967295, newSeed),
       muted: s.muted === true,
+      team: SS.teamById(s.team) ? s.team : null, // null: not chosen yet
       upgrades,
     };
   };
@@ -31,6 +32,14 @@
     } catch (e) {
       return false;
     }
+  };
+
+  // Winning moves you on. Losing keeps you on the same level, with some coins.
+  SS.finishLevel = function (save, game) {
+    const coins = SS.reward(game);
+    save.coins += coins;
+    if (game.status === 'won') save.level++;
+    return coins;
   };
 
   SS.buyUpgrade = function (save, id) {

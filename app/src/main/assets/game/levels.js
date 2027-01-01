@@ -79,19 +79,21 @@
     const rng = SS.createRng(SS.hashSeed('level', seed, n));
     const diff = SS.difficulty(n);
     const events = [];
-    const segments = 5 + Math.min(2, Math.floor(n / 6)) + rng.int(0, 1);
+    // Later levels have more crates; from level 12 you can reach the gold ball.
+    const crates = Math.min(SS.BALLS.length - 1, 2 + Math.floor(n / 3));
+    const segments = Math.max(crates + 1, 5 + Math.min(2, Math.floor(n / 6)) + rng.int(0, 1));
     let squad = SS.CONFIG.startSquad;
     let tier = 0;
     let boost = 1;
     let t = 0.3;
-    const dps = () => squad * SS.weaponDps(SS.WEAPONS[tier]) * boost;
-    const crateAt = new Set(n > 4 ? [1, 3, 5] : [1, 3]);
+    const dps = () => squad * SS.ballDps(SS.BALLS[tier]) * boost;
+    const crateAt = new Set(Array.from({ length: crates }, (_, k) => 1 + Math.floor((k * (segments - 1)) / crates)));
 
     for (let i = 0; i < segments; i++) {
       const [left, right] = makeGates(rng, squad, i);
       events.push({ t, type: 'gates', left, right, charge: Math.max(1, dps() * 0.12) });
 
-      // Assume the player takes the better gate and loses a few soldiers.
+      // Assume the player takes the better gate and loses a few teammates.
       const best = Math.max(SS.applyGate(squad, left), SS.applyGate(squad, right));
       if (best <= squad * 1.15) boost *= 1.2;
       squad = Math.min(SS.CONFIG.maxSquad * 0.6, Math.max(squad, best * 0.93));
@@ -100,7 +102,7 @@
 
       if (crateAt.has(i)) {
         events.push({ t: t + 5.2, type: 'crate', x: rng.pick([-3, 0, 3]), hp: Math.max(5, Math.round(dps() * 0.75)) });
-        tier = Math.min(SS.WEAPONS.length - 1, tier + 1);
+        tier = Math.min(SS.BALLS.length - 1, tier + 1);
         t += 1.6;
       }
       t += rng.range(6.6, 7.8);

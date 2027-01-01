@@ -1,4 +1,4 @@
-package com.squadsurge.game;
+package com.gridironrush.game;
 
 import android.app.Activity;
 import android.os.Bundle;
@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 boolean error = m.messageLevel() == ConsoleMessage.MessageLevel.ERROR;
-                Log.println(error ? Log.ERROR : Log.INFO, "SquadSurge", m.message());
+                Log.println(error ? Log.ERROR : Log.INFO, "GridironRush", m.message());
                 return true;
             }
         });
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        web.evaluateJavascript("squadSurgeBack()", handled -> {
+        web.evaluateJavascript("gridironBack()", handled -> {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
     }

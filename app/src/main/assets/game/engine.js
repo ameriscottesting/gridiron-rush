@@ -13,7 +13,7 @@
       status: 'playing',
       x: 0,
       squad: C.startSquad + (upgrades.squad || 0),
-      weapon: 0,
+      ball: 0,
       damageMul: 1 + 0.08 * (upgrades.damage || 0),
       rateMul: 1 + 0.05 * (upgrades.rate || 0),
       cooldown: 0,
@@ -21,7 +21,7 @@
       enemies: [],
       gates: [],
       crates: [],
-      bullets: [],
+      throws: [],
       fx: [], // things that happened, for sound and particles
       nextId: 1,
     };
@@ -41,21 +41,21 @@
     }
   }
 
-  // A big squad fires at most `maxStreams` bullets at once; each one carries
-  // the damage of several soldiers, which keeps phones fast.
-  function fire(g) {
-    const w = SS.WEAPONS[g.weapon];
+  // A big squad throws at most `maxStreams` balls at once; each one carries
+  // the strength of several players, which keeps phones fast.
+  function throwBalls(g) {
+    const w = SS.BALLS[g.ball];
     const streams = Math.min(C.maxStreams, g.squad);
     const r = SS.squadRadius(g.squad);
     const damage = (w.damage * g.damageMul * g.squad) / streams;
     for (let i = 0; i < streams; i++) {
       const off = streams === 1 ? 0 : -r + (2 * r * i) / (streams - 1);
-      for (let p = 0; p < w.pellets; p++) {
-        const vx = (p - (w.pellets - 1) / 2) * 1.6;
-        g.bullets.push({ x: g.x + off, z: 0.5, vx, damage, pierce: w.pierce, splash: w.splash, weapon: g.weapon, seen: [] });
+      for (let p = 0; p < w.count; p++) {
+        const vx = (p - (w.count - 1) / 2) * 1.6;
+        g.throws.push({ x: g.x + off, z: 0.5, vx, damage, pierce: w.pierce, splash: w.splash, ball: g.ball, seen: [] });
       }
     }
-    g.fx.push({ type: 'shot', weapon: g.weapon });
+    g.fx.push({ type: 'throw', ball: g.ball });
   }
 
   function hurt(g, e, damage) {
@@ -78,12 +78,12 @@
   }
 
   function breakCrate(g, c) {
-    if (g.weapon < SS.WEAPONS.length - 1) g.weapon++;
+    if (g.ball < SS.BALLS.length - 1) g.ball++;
     else g.damageMul *= 1.2;
-    g.fx.push({ type: 'weapon', x: c.x, z: c.z, weapon: g.weapon });
+    g.fx.push({ type: 'ball', x: c.x, z: c.z, ball: g.ball });
   }
 
-  // Returns true when the bullet is used up. `back` is where it was last tick.
+  // Returns true when the ball is used up. `back` is where it was last tick.
   function collide(g, b, back) {
     for (const gate of g.gates) {
       if (b.z >= gate.z && back <= gate.z + 0.5) {
@@ -115,7 +115,7 @@
     return false;
   }
 
-  function loseSoldiers(g, n, x) {
+  function losePlayers(g, n, x) {
     const lost = Math.min(g.squad, n);
     g.squad -= lost;
     if (lost > 0) g.fx.push({ type: 'hurt', lost, x });
@@ -143,8 +143,8 @@
 
     g.cooldown -= dt;
     if (g.cooldown <= 0) {
-      fire(g);
-      g.cooldown += 1 / (SS.WEAPONS[g.weapon].rate * g.rateMul);
+      throwBalls(g);
+      g.cooldown += 1 / (SS.BALLS[g.ball].rate * g.rateMul);
     }
 
     for (const e of g.enemies) {
@@ -158,11 +158,11 @@
       c.hit = Math.max(0, c.hit - dt);
     }
 
-    g.bullets = g.bullets.filter((b) => {
+    g.throws = g.throws.filter((b) => {
       const back = b.z;
-      b.z += C.bulletSpeed * dt;
+      b.z += C.throwSpeed * dt;
       b.x += b.vx * dt;
-      return !collide(g, b, back) && b.z < C.bulletRange;
+      return !collide(g, b, back) && b.z < C.throwRange;
     });
 
     for (const gate of g.gates) if (gate.z <= 0) passGate(g, gate);
@@ -171,7 +171,7 @@
     for (const c of g.crates) {
       if (c.hp > 0 && c.z <= 0) {
         const touching = Math.abs(c.x - g.x) < c.radius + SS.squadRadius(g.squad) * 0.6;
-        if (touching) loseSoldiers(g, Math.ceil(g.squad * 0.15), c.x);
+        if (touching) losePlayers(g, Math.ceil(g.squad * 0.15), c.x);
         c.hp = 0;
       }
     }
@@ -179,7 +179,7 @@
 
     for (const e of g.enemies) {
       if (e.hp > 0 && e.z <= 0.4) {
-        loseSoldiers(g, e.power, e.x);
+        losePlayers(g, e.power, e.x);
         e.hp = 0;
       }
     }

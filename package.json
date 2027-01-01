@@ -1,7 +1,7 @@
 {
-  "name": "squad-surge",
+  "name": "gridiron-rush",
   "private": true,
-  "description": "Ad-free squad shooter for Android with endless random levels",
+  "description": "Ad-free football squad game for Android with endless random levels",
   "scripts": {
     "start": "node scripts/serve.js",
     "test": "node --test",

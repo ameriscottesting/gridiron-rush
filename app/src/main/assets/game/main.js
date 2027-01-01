@@ -1,16 +1,16 @@
 // Connects the rules, the drawing, touch input and the menus.
-(function () {
+(async function () {
   const SS = globalThis.SS;
   const $ = (id) => document.getElementById(id);
   const STEP = 1 / 60;
   const randomSeed = () => Math.floor(Math.random() * 4294967296);
 
   const save = SS.loadSave(localStorage, randomSeed());
-  const view = SS.createRenderer($('view'));
+  const view = SS.createRenderer($('view'), await SS.loadPlayers());
   const audio = SS.createAudio();
   audio.setMuted(save.muted);
 
-  let mode = 'menu'; // menu, playing, paused, result
+  let mode = 'menu'; // teams, menu, playing, paused, result
   let game = null;
   let targetX = 0;
   let spare = 0;
@@ -19,26 +19,38 @@
 
   const store = () => SS.writeSave(localStorage, save);
 
-  // Behind the menu, an idle squad stands on the next level's road.
+  const myTeam = () => SS.teamById(save.team) || SS.TEAMS[0];
+  const opponent = () => SS.opponentFor(save.level, save.seed, myTeam().id);
+
+  function newGame() {
+    view.setTeams(myTeam(), opponent());
+    return SS.createGame(SS.generateLevel(save.level, save.seed), save.upgrades);
+  }
+
+  // Behind the menu, your squad warms up for the next level.
   function idleGame() {
-    const g = SS.createGame(SS.generateLevel(save.level, save.seed), save.upgrades);
+    const g = newGame();
     g.status = 'idle';
     return g;
   }
 
   function show(next) {
     mode = next;
-    console.log(`Squad Surge: ${next}`);
+    console.log(`Gridiron Rush: ${next}`);
+    $('teams').hidden = next !== 'teams';
     $('menu').hidden = next !== 'menu';
     $('paused').hidden = next !== 'paused';
     $('result').hidden = next !== 'result';
-    $('hud').hidden = next === 'menu' || next === 'result';
-    $('weapon').hidden = next !== 'playing';
+    $('hud').hidden = next !== 'playing' && next !== 'paused';
+    $('ball').hidden = next !== 'playing';
   }
 
   function drawMenu() {
     document.querySelector('[data-coins]').textContent = save.coins.toLocaleString();
     $('play').textContent = `Play level ${save.level}`;
+    $('next').textContent = `Next opponent: ${opponent().name}`;
+    $('team-name').textContent = myTeam().name;
+    SS.drawHelmet($('team-helmet'), myTeam());
     $('sound').textContent = save.muted ? 'Sound: off' : 'Sound: on';
     $('upgrades').replaceChildren(...Object.entries(SS.UPGRADES).map(([id, u]) => {
       const level = save.upgrades[id];
@@ -71,6 +83,26 @@
     show('menu');
   }
 
+  function openTeams() {
+    game = idleGame();
+    $('team-grid').replaceChildren(...SS.TEAMS.map((team) => {
+      const button = document.createElement('button');
+      const helmet = document.createElement('canvas');
+      helmet.width = 120;
+      helmet.height = 120;
+      SS.drawHelmet(helmet, team);
+      button.className = team.id === save.team ? 'team chosen' : 'team';
+      button.append(helmet, team.name);
+      button.onclick = () => {
+        save.team = team.id;
+        store();
+        openMenu();
+      };
+      return button;
+    }));
+    show('teams');
+  }
+
   function banner(text) {
     const b = $('banner');
     b.textContent = text;
@@ -81,24 +113,24 @@
 
   function start() {
     audio.unlock();
-    game = SS.createGame(SS.generateLevel(save.level, save.seed), save.upgrades);
+    game = newGame();
+    audio.on({ type: 'whistle' });
     targetX = 0;
     spare = 0;
     $('hud-level').textContent = `Level ${save.level}`;
     show('playing');
-    banner(`Level ${save.level}`);
+    banner(`vs ${opponent().name}`);
   }
 
   function finish() {
     const won = game.status === 'won';
-    const coins = SS.reward(game);
-    save.coins += coins;
-    if (won) save.level++;
+    const level = save.level;
+    const coins = SS.finishLevel(save, game);
     store();
-    $('result-title').textContent = won ? 'Level cleared!' : 'Overrun!';
+    $('result-title').textContent = won ? 'Touchdown!' : 'Sacked!';
     $('result-text').textContent = won
-      ? `${game.squad} soldiers made it, with ${game.kills} enemies down.`
-      : `You took down ${game.kills} enemies. Spend your coins on upgrades and try again.`;
+      ? `You cleared level ${level} with ${game.squad} players standing.`
+      : `You took down ${game.kills} defenders. You stay on level ${level}, so spend your coins and try again.`;
     $('result-coins').textContent = coins;
     $('again').textContent = won ? `Play level ${save.level}` : 'Try again';
     show('result');
@@ -118,10 +150,10 @@
     for (const fx of game.fx) {
       view.on(fx, game);
       audio.on(fx);
-      if (fx.type === 'boss') banner('BOSS!');
-      if (fx.type === 'weapon') banner(`${SS.WEAPONS[fx.weapon].name}!`);
-      if (fx.type === 'gate' && fx.op === 'rate') banner('Faster shooting!');
-      if (fx.type === 'gate' && fx.op === 'power') banner('Stronger shots!');
+      if (fx.type === 'boss') banner('Here comes the big guy!');
+      if (fx.type === 'ball') banner(`${SS.BALLS[fx.ball].name} football!`);
+      if (fx.type === 'gate' && fx.op === 'rate') banner('Faster throws!');
+      if (fx.type === 'gate' && fx.op === 'power') banner('Stronger throws!');
     }
     game.fx.length = 0;
   }
@@ -139,7 +171,7 @@
       }
       handleFx();
       $('bar-fill').style.width = `${SS.progress(game) * 100}%`;
-      $('weapon').textContent = SS.WEAPONS[game.weapon].name;
+      $('ball').textContent = `${SS.BALLS[game.ball].name} football`;
       if (game.status !== 'playing') finish();
     }
     view.draw(game, mode === 'paused' ? 0 : dt);
@@ -175,6 +207,7 @@
   $('resume').onclick = resume;
   $('quit').onclick = openMenu;
   $('to-menu').onclick = openMenu;
+  $('team').onclick = openTeams;
   $('sound').onclick = () => {
     save.muted = !save.muted;
     audio.setMuted(save.muted);
@@ -189,16 +222,17 @@
   };
 
   // The Android back button calls this. False means "leave the app".
-  globalThis.squadSurgeBack = function () {
-    if (mode === 'menu') return false;
+  globalThis.gridironBack = function () {
+    if (mode === 'menu' || (mode === 'teams' && !save.team)) return false;
     if (mode === 'playing') pause();
     else if (mode === 'paused') resume();
     else openMenu();
     return true;
   };
-  globalThis.squadSurge = { get game() { return game; }, get mode() { return mode; }, aim: (x) => { targetX = x; } };
+  globalThis.gridiron = { get game() { return game; }, get mode() { return mode; }, aim: (x) => { targetX = x; } };
 
   store();
-  openMenu();
+  if (save.team) openMenu();
+  else openTeams();
   requestAnimationFrame(frame);
 })();

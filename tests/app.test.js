@@ -17,7 +17,7 @@ test('the app has no third-party libraries', () => {
 });
 
 test('game files never use the network', () => {
-  for (const f of fs.readdirSync(game)) {
+  for (const f of fs.readdirSync(game).filter((name) => !name.endsWith('.png'))) {
     assert.doesNotMatch(read(path.join(game, f)), /https?:|fetch\(|XMLHttpRequest|WebSocket|sendBeacon/i, f);
   }
 });
@@ -25,8 +25,11 @@ test('game files never use the network', () => {
 test('every file the page loads exists, and every element the code uses is on the page', () => {
   const html = read(path.join(game, 'index.html'));
   const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(files.length >= 9);
+  assert.ok(files.length >= 10);
   for (const f of files) assert.ok(fs.existsSync(path.join(game, f)), f);
+  for (const [, list] of read(path.join(game, 'players.js')).matchAll(/NUMBERS = \{([\s\S]*?)\}/g)) {
+    for (const [, name] of list.matchAll(/'(player-[a-z]+)'/g)) assert.ok(fs.existsSync(path.join(game, `${name}.png`)), name);
+  }
   for (const [, id] of read(path.join(game, 'main.js')).matchAll(/\$\('([^']+)'\)/g)) {
     assert.ok(html.includes(`id="${id}"`), id);
   }

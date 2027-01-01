@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '../app/src/main/assets/game');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
 const port = Number(process.env.PORT) || 8123;
 
 http.createServer((req, res) => {
@@ -13,4 +13,4 @@ http.createServer((req, res) => {
     res.writeHead(err ? 404 : 200, { 'content-type': types[path.extname(name)] || 'text/plain', 'cache-control': 'no-store' });
     res.end(err ? 'Not found' : data);
   });
-}).listen(port, '127.0.0.1', () => console.log(`Squad Surge: http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Gridiron Rush: http://localhost:${port}`));

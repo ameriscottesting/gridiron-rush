@@ -1,7 +1,7 @@
 const path = require('node:path');
 
 const game = path.join(__dirname, '../app/src/main/assets/game');
-for (const f of ['rng', 'config', 'levels', 'engine', 'save']) require(path.join(game, `${f}.js`));
+for (const f of ['rng', 'config', 'teams', 'levels', 'engine', 'save']) require(path.join(game, `${f}.js`));
 const SS = globalThis.SS;
 const DT = 1 / 60;
 

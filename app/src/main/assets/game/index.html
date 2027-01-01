@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Squad Surge</title>
+<title>Gridiron Rush</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,18 +14,25 @@
   <div id="bar"><div id="bar-fill"></div></div>
   <button id="pause" aria-label="Pause">II</button>
 </div>
-<div id="weapon" hidden></div>
+<div id="ball" hidden></div>
 <div id="banner"></div>
 
-<section id="menu" class="screen">
-  <h1>SQUAD<br>SURGE</h1>
+<section id="menu" class="screen" hidden>
+  <h1>GRIDIRON<br>RUSH</h1>
   <div class="coins"><span class="coin"></span><span data-coins></span></div>
+  <button id="team" class="small team-button"><canvas id="team-helmet" width="120" height="120"></canvas><span id="team-name"></span></button>
   <button id="play" class="big"></button>
+  <p id="next"></p>
   <div id="upgrades"></div>
   <div class="row">
     <button id="sound" class="small"></button>
     <button id="shuffle" class="small">New layout for this level</button>
   </div>
+</section>
+
+<section id="teams" class="screen" hidden>
+  <h2>Pick your team</h2>
+  <div id="team-grid"></div>
 </section>
 
 <section id="paused" class="screen" hidden>
@@ -44,10 +51,12 @@
 
 <script src="rng.js"></script>
 <script src="config.js"></script>
+<script src="teams.js"></script>
 <script src="levels.js"></script>
 <script src="engine.js"></script>
 <script src="save.js"></script>
 <script src="audio.js"></script>
+<script src="players.js"></script>
 <script src="render.js"></script>
 <script src="main.js"></script>
 </body>

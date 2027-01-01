@@ -37,6 +37,13 @@ test('every pair of gates offers at least one good choice', () => {
   }
 });
 
+test('the gold football can be reached in every level from 12 on', () => {
+  for (const n of numbers.filter((v) => v >= 12)) {
+    const crates = SS.generateLevel(n, 4).events.filter((e) => e.type === 'crate').length;
+    assert.equal(crates, SS.BALLS.length - 1, `level ${n}`);
+  }
+});
+
 test('difficulty keeps rising but never passes its ceiling', () => {
   assert.ok(SS.difficulty(1) < SS.difficulty(10) && SS.difficulty(10) < SS.difficulty(50));
   assert.ok(SS.difficulty(1e9) <= 5);

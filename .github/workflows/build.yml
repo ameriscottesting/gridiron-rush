@@ -41,11 +41,11 @@ jobs:
             export SIGNING_KEY_FILE="$RUNNER_TEMP/release.jks"
           fi
           gradle --no-daemon lintRelease assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk squad-surge.apk
-      - uses: actions/upload-artifact@v4
+          cp app/build/outputs/apk/release/app-release.apk gridiron-rush.apk
+      - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: squad-surge.apk
+          path: gridiron-rush.apk
 
   emulator:
     needs: build
@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: apk
       - name: Allow hardware acceleration
@@ -68,8 +68,8 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: bash scripts/emulator-smoke.sh squad-surge.apk
-      - uses: actions/upload-artifact@v4
+          script: bash scripts/emulator-smoke.sh gridiron-rush.apk
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: smoke
@@ -82,7 +82,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: apk
       - name: Publish the app
@@ -90,5 +90,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v1.0.${{ github.run_number }}
         run: |
-          gh release create "$TAG" squad-surge.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Squad Surge $TAG" --notes "Open squad-surge.apk on your Android phone to install or update. Your progress is kept."
+          gh release create "$TAG" gridiron-rush.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Gridiron Rush $TAG" --notes "Open gridiron-rush.apk on your Android phone to install or update. Your progress is kept."

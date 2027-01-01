@@ -29,14 +29,14 @@ test('the squad gets the gate on its own side', () => {
   assert.equal(run(arena([pair()]), 7, 3).squad, 8);
 });
 
-test('gates can take soldiers away and can end the run', () => {
+test('gates can take players away and can end the run', () => {
   const g = run(arena([gates({ op: 'add', value: -2 }, { op: 'add', value: -50 })]), 7, 3);
   assert.equal(g.squad, 0);
   assert.equal(g.status, 'lost');
   assert.equal(SS.applyGate(10, { op: 'mul', value: 0.5 }), 5);
 });
 
-test('shooting a plus gate raises its number up to its limit', () => {
+test('hitting a plus gate raises its number up to its limit', () => {
   const g = run(arena([gates({ op: 'add', value: 2, limit: 9 }, { op: 'add', value: 2, limit: 9 })]), 5, -3);
   assert.equal(g.gates[0].sides[0].value, 9);
   assert.equal(g.gates[0].sides[1].value, 2);
@@ -46,13 +46,13 @@ test('the squad never grows past the cap', () => {
   assert.equal(SS.applyGate(900, { op: 'mul', value: 2 }), SS.CONFIG.maxSquad);
 });
 
-test('speed and power gates improve the guns', () => {
+test('speed and power gates improve the throws', () => {
   const g = run(arena([gates({ op: 'rate', value: 0.2 }, { op: 'power', value: 0.2 })]), 7, -3);
   assert.ok(Math.abs(g.rateMul - 1.2) < 1e-9);
   assert.equal(g.damageMul, 1);
 });
 
-test('bullets kill enemies in front and miss enemies to the side', () => {
+test('thrown balls take out enemies in front and miss enemies to the side', () => {
   const g = run(arena([wave(
     { kind: 'runner', x: 0, z: 0, hp: 3, power: 1 },
     { kind: 'runner', x: 4.4, z: 0, hp: 3, power: 1 },
@@ -61,13 +61,13 @@ test('bullets kill enemies in front and miss enemies to the side', () => {
   assert.equal(g.enemies.length, 1);
 });
 
-test('an enemy that gets through costs soldiers once', () => {
+test('an enemy that gets through costs players once', () => {
   const g = run(arena([wave({ kind: 'runner', x: 0, z: 0, hp: 1e6, power: 3 })]), 10, 0);
   assert.equal(g.squad, 1);
   assert.equal(g.enemies.length, 0);
 });
 
-test('losing every soldier loses the level, and nothing moves afterwards', () => {
+test('losing every player loses the level, and nothing moves afterwards', () => {
   const g = run(arena([wave({ kind: 'boss', x: 0, z: 0, hp: 1e9, power: 9999 })]), 30, 0);
   assert.equal(g.status, 'lost');
   const time = g.time;
@@ -82,9 +82,9 @@ test('clearing the last enemy wins the level', () => {
   assert.equal(SS.progress(g), 1);
 });
 
-test('breaking a crate gives the next weapon', () => {
+test('breaking a crate gives the next football', () => {
   const g = run(arena([{ t: 0, type: 'crate', x: 0, hp: 5 }]), 6, 0);
-  assert.equal(SS.WEAPONS[g.weapon].id, 'smg');
+  assert.equal(SS.BALLS[g.ball].id, 'pro');
 });
 
 test('running into an unbroken crate hurts, and dodging it does not', () => {
@@ -93,50 +93,50 @@ test('running into an unbroken crate hurts, and dodging it does not', () => {
   assert.equal(run(arena([crate]), 7, 4).squad, 4);
 });
 
-test('a crate at the best weapon gives extra power instead', () => {
+test('a crate at the gold football gives extra power instead', () => {
   const g = arena([{ t: 0, type: 'crate', x: 0, hp: 5 }]);
-  g.weapon = SS.WEAPONS.length - 1;
+  g.ball = SS.BALLS.length - 1;
   run(g, 6, 0);
-  assert.equal(g.weapon, SS.WEAPONS.length - 1);
+  assert.equal(g.ball, SS.BALLS.length - 1);
   assert.ok(g.damageMul > 1);
 });
 
-test('one laser or rocket shot can kill two enemies, one rifle shot cannot', () => {
-  const killsFromOneShot = (id) => {
+test('one red or gold ball can take out two opponents, one green ball cannot', () => {
+  const outsFromOneThrow = (id) => {
     const g = arena([wave(
       { kind: 'runner', x: 0, z: 0, hp: 1, power: 1 },
       { kind: 'runner', x: 0, z: 0.9, hp: 1, power: 1 },
     )]);
     g.squad = 1;
-    g.weapon = SS.WEAPONS.findIndex((w) => w.id === id);
+    g.ball = SS.BALLS.findIndex((w) => w.id === id);
     g.cooldown = 4; // hold fire until the pair is well within range
-    while (g.bullets.length === 0) SS.stepGame(g, DT, 0);
+    while (g.throws.length === 0) SS.stepGame(g, DT, 0);
     g.cooldown = 99;
     return run(g, 1, 0).kills;
   };
-  assert.equal(killsFromOneShot('laser'), 2);
-  assert.equal(killsFromOneShot('rocket'), 2);
-  assert.equal(killsFromOneShot('rifle'), 1);
+  assert.equal(outsFromOneThrow('red'), 2);
+  assert.equal(outsFromOneThrow('gold'), 2);
+  assert.equal(outsFromOneThrow('green'), 1);
 });
 
-test('a bigger squad does more damage without firing endless bullets', () => {
+test('a bigger squad does more damage without throwing endless balls', () => {
   const shoot = (squad) => {
     const g = arena();
     g.squad = squad;
     SS.stepGame(g, DT, 0);
-    return { count: g.bullets.length, total: g.bullets.reduce((s, b) => s + b.damage, 0) };
+    return { count: g.throws.length, total: g.throws.reduce((s, b) => s + b.damage, 0) };
   };
   assert.equal(shoot(500).count, SS.CONFIG.maxStreams);
   assert.ok(Math.abs(shoot(500).total - 500) < 1e-6);
   assert.ok(Math.abs(shoot(5).total - 5) < 1e-6);
 });
 
-test('later weapons are stronger than earlier ones', () => {
-  const dps = SS.WEAPONS.map(SS.weaponDps);
-  for (let i = 1; i < dps.length; i++) assert.ok(dps[i] > dps[i - 1], SS.WEAPONS[i].name);
+test('later footballs are stronger than earlier ones', () => {
+  const dps = SS.BALLS.map(SS.ballDps);
+  for (let i = 1; i < dps.length; i++) assert.ok(dps[i] > dps[i - 1], SS.BALLS[i].name);
 });
 
-test('upgrades change the starting squad and guns', () => {
+test('upgrades change the starting squad and throws', () => {
   const g = arena([], { squad: 3, damage: 5, rate: 2 });
   assert.equal(g.squad, SS.CONFIG.startSquad + 3);
   assert.ok(g.damageMul > 1.39 && g.rateMul > 1.09);

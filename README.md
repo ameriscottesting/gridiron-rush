@@ -1,17 +1,17 @@
-# Squad Surge
+# Gridiron Rush
 
-A squad shooter for Android with endless random levels and no ads. It is free and always will be.
+An American football squad game for Android with endless random levels and no ads. It is free and always will be.
 
-Your soldiers stand at the bottom of the screen and enemies run at you. Drag to move, and the squad shoots on its own.
+Pick your team. Your players stand at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
 
-- **Gates** change your squad: `+8`, `×2`, faster shooting, stronger shots. Red gates cost you soldiers. Shooting a plus gate raises its number.
-- **Crates** hold the next weapon. Break one before it reaches you. There are seven weapons, from a pistol to rockets.
-- **A boss** ends every level. Don't let it reach you.
-- **Coins** buy permanent upgrades between levels, and you earn some even when you lose.
+- **Gates** change your squad: `+8`, `×2`, faster throws, stronger throws. Red gates cost you players. Hitting a plus gate raises its number.
+- **Crates** hold the next football: old leather, pro, green, blue, purple, red and finally gold. Break one before it reaches you. From level 12 on, every level has enough crates to reach gold.
+- **Opponents** change every level, and you meet all 31 other teams before one comes back. A giant lineman ends every level. Don't let him reach you.
+- **Coins** buy permanent upgrades. If you lose, you keep your level and still earn some coins.
 
 ## Install on your phone
 
-1. On your Android phone, open the [latest release](../../releases/latest) and tap `squad-surge.apk`.
+1. On your Android phone, open the [latest release](../../releases/latest) and tap `gridiron-rush.apk`.
 2. Open the downloaded file. Android asks once whether your browser may install apps. Allow it, then tap **Install**.
 
 Installing a newer version over the old one keeps your progress. You need Android 8 or later.
@@ -32,11 +32,12 @@ npm test
 
 There is nothing to install first. The tests cover:
 
-- **Rules:** gates, weapons, enemies, crates, winning and losing.
-- **Levels:** the same seed always gives the same level, and every level has a fair choice at each gate.
+- **Rules:** gates, footballs, opponents, crates, winning and losing.
+- **Levels:** the same seed always gives the same level, and every pair of gates has a good choice.
+- **Teams:** you never play yourself, and the two jerseys on the field never look alike.
 - **Balance:** a simple bot plays hundreds of random levels to check that early ones can be won without upgrades, very high ones can be won with them, and a career of 60 levels never gets stuck.
-- **Saves:** damaged or impossible save data never breaks the game.
-- **The real app:** on GitHub, every change is installed on an Android emulator, which starts a level and uses the back button.
+- **Saves:** losing keeps your level, and damaged save data never breaks the game.
+- **The real app:** on GitHub, every change is installed on an Android emulator, which picks a team, starts a level and uses the back button.
 
 `npm run balance` prints how often the bot wins at different levels and upgrades.
 
@@ -46,10 +47,16 @@ The game is plain JavaScript on a canvas, in [`app/src/main/assets/game`](app/sr
 
 | File | What it does |
 | --- | --- |
-| `config.js` | Weapons, enemies, upgrades and other tuning numbers |
+| `config.js` | Footballs, opponents, upgrades and other tuning numbers |
+| `teams.js` | Team colours and who you play next |
 | `levels.js` | Makes level N from a seed |
 | `engine.js` | The rules, with no drawing |
-| `render.js`, `audio.js` | Pictures and sounds, all made in code |
-| `main.js` | Touch, menus and saving |
+| `players.js` | Puts team colours and numbers on the players |
+| `render.js`, `audio.js` | The field and the sounds, all made in code |
+| `main.js` | Touch and menus |
+
+The player images come from a 3D model in [`scripts/render-players.js`](scripts/render-players.js). Running it takes a few minutes and is only needed after changing the model.
 
 Every push to `main` runs the tests, builds the app and publishes it as a release.
+
+Teams are cities and colours only. This game is not connected to or endorsed by any league or club.

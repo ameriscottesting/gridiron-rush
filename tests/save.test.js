@@ -6,16 +6,29 @@ const memory = (text = null) => ({ text, getItem() { return this.text; }, setIte
 
 test('progress survives saving and loading', () => {
   const box = memory();
-  const save = { level: 42, coins: 900, seed: 5, muted: true, upgrades: { squad: 1, damage: 2, rate: 3 } };
+  const save = { level: 42, coins: 900, seed: 5, muted: true, team: 'chicago', upgrades: { squad: 1, damage: 2, rate: 3 } };
   assert.equal(SS.writeSave(box, save), true);
   assert.deepEqual(SS.loadSave(box, 1), save);
 });
 
 test('a missing or damaged save starts a fresh game', () => {
-  const fresh = { level: 1, coins: 0, seed: 77, muted: false, upgrades: { squad: 0, damage: 0, rate: 0 } };
+  const fresh = { level: 1, coins: 0, seed: 77, muted: false, team: null, upgrades: { squad: 0, damage: 0, rate: 0 } };
   for (const text of [null, '', '{broken', '[]', '"hi"', '{"level":"x","coins":null}']) {
     assert.deepEqual(SS.loadSave(memory(text), 77), fresh, String(text));
   }
+});
+
+test('losing keeps you on the same level with some coins, winning moves you on', () => {
+  const save = SS.cleanSave({ level: 9, coins: 10 });
+  const game = SS.createGame(SS.generateLevel(9, 1));
+  game.time = 30;
+  game.status = 'lost';
+  assert.ok(SS.finishLevel(save, game) > 0);
+  assert.equal(save.level, 9);
+  assert.ok(save.coins > 10);
+  game.status = 'won';
+  SS.finishLevel(save, game);
+  assert.equal(save.level, 10);
 });
 
 test('impossible values are brought back into range', () => {
@@ -23,6 +36,11 @@ test('impossible values are brought back into range', () => {
   assert.equal(s.level, 1);
   assert.equal(s.coins, 0);
   assert.deepEqual(s.upgrades, { squad: SS.UPGRADES.squad.max, damage: 0, rate: 2 });
+});
+
+test('a team that does not exist is forgotten, so the picker opens again', () => {
+  assert.equal(SS.cleanSave({ team: 'atlantis' }).team, null);
+  assert.equal(SS.cleanSave({ team: 'dallas' }).team, 'dallas');
 });
 
 test('full storage does not crash the game', () => {

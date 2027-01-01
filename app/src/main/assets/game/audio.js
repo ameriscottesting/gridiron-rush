@@ -57,15 +57,13 @@
       suspend() { if (ctx) ctx.suspend(); },
       setMuted(value) { muted = value; },
       on(fx) {
-        if (fx.type === 'shot' && ready('shot', 0.09)) {
-          if (fx.weapon === 5) tone('sawtooth', 1400, 500, 0.03, 0.07);
-          else hiss(0.05, 0.05, 1.2 - fx.weapon * 0.1);
-        }
-        if (fx.type === 'kill' && ready('kill', 0.05)) tone('triangle', 260, 70, 0.12, 0.1);
+        if (fx.type === 'throw' && ready('throw', 0.1)) hiss(0.035, 0.09, 0.55 + fx.ball * 0.05);
+        if (fx.type === 'kill' && ready('kill', 0.05)) tone('triangle', 200, 60, 0.14, 0.11);
         if (fx.type === 'boom' && ready('boom', 0.12)) hiss(0.14, 0.25, 0.35);
         if (fx.type === 'hurt' && ready('hurt', 0.1)) tone('square', 180, 60, 0.08, 0.16);
         if (fx.type === 'gate' && ready('gate', 0)) tune(fx.good ? [520, 780] : [300, 200], 'square', 0.07);
-        if (fx.type === 'weapon' && ready('weapon', 0)) tune([440, 660, 880], 'triangle', 0.07);
+        if (fx.type === 'ball' && ready('ball', 0)) tune([440, 660, 880], 'triangle', 0.07);
+        if (fx.type === 'whistle' && ready('whistle', 0)) for (const d of [0, 0.16]) tone('square', 2300, 2150, 0.05, 0.14, d);
         if (fx.type === 'boss' && ready('boss', 0)) tune([110, 104, 98], 'sawtooth', 0.22);
         if (fx.type === 'won' && ready('won', 0)) tune([523, 659, 784, 1047], 'triangle', 0.12);
         if (fx.type === 'lost' && ready('lost', 0)) tune([330, 262, 196], 'triangle', 0.18);
