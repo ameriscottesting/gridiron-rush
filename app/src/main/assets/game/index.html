@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Squad Surge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="hud-level"></div>
+  <div id="bar"><div id="bar-fill"></div></div>
+  <button id="pause" aria-label="Pause">II</button>
+</div>
+<div id="weapon" hidden></div>
+<div id="banner"></div>
+
+<section id="menu" class="screen">
+  <h1>SQUAD<br>SURGE</h1>
+  <div class="coins"><span class="coin"></span><span data-coins></span></div>
+  <button id="play" class="big"></button>
+  <div id="upgrades"></div>
+  <div class="row">
+    <button id="sound" class="small"></button>
+    <button id="shuffle" class="small">New layout for this level</button>
+  </div>
+</section>
+
+<section id="paused" class="screen" hidden>
+  <h2>Paused</h2>
+  <button id="resume" class="big">Resume</button>
+  <button id="quit" class="small">Quit to menu</button>
+</section>
+
+<section id="result" class="screen" hidden>
+  <h2 id="result-title"></h2>
+  <p id="result-text"></p>
+  <div class="coins"><span class="coin"></span>+<span id="result-coins"></span></div>
+  <button id="again" class="big"></button>
+  <button id="to-menu" class="small">Upgrades and menu</button>
+</section>
+
+<script src="rng.js"></script>
+<script src="config.js"></script>
+<script src="levels.js"></script>
+<script src="engine.js"></script>
+<script src="save.js"></script>
+<script src="audio.js"></script>
+<script src="render.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

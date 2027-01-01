@@ -1,0 +1,10 @@
+{
+  "name": "squad-surge",
+  "private": true,
+  "description": "Ad-free squad shooter for Android with endless random levels",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test",
+    "balance": "node scripts/balance.js"
+  }
+}

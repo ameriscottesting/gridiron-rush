@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+def keyFile = System.getenv('SIGNING_KEY_FILE')
+
+android {
+    namespace 'com.squadsurge.game'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.squadsurge.game'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName "1.0.${System.getenv('BUILD_NUMBER') ?: '0'}"
+    }
+
+    signingConfigs {
+        if (keyFile) {
+            release {
+                storeFile file(keyFile)
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'squadsurge'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Without the private key (forks, pull requests) use the debug key.
+            signingConfig keyFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

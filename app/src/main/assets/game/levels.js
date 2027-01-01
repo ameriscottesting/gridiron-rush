@@ -1,0 +1,121 @@
+// Level generator. Level N exists for every N, forever. It follows how strong a
+// decent player should be at each moment and sizes enemies against that, so
+// random levels stay beatable instead of being a dice roll.
+(function () {
+  const SS = (globalThis.SS = globalThis.SS || {});
+
+  SS.difficulty = (n) => 0.6 + 4.4 * (1 - Math.exp(-(n - 1) / 45));
+
+  SS.isGoodGate = (g) => g.op === 'rate' || g.op === 'power'
+    || (g.op === 'add' && g.value > 0) || (g.op === 'mul' && g.value >= 1);
+
+  SS.applyGate = function (squad, gate) {
+    let n = squad;
+    if (gate.op === 'add') n = squad + gate.value;
+    if (gate.op === 'mul') n = Math.round(squad * gate.value);
+    return Math.max(0, Math.min(SS.CONFIG.maxSquad, n));
+  };
+
+  function makeGates(rng, expected, index) {
+    const add = () => ({ op: 'add', value: Math.max(2, Math.round(expected * rng.range(0.25, 0.6))) });
+    const mul = () => ({ op: 'mul', value: rng.chance(0.3) ? 2 : 1.5 });
+    const boost = () => ({ op: rng.pick(['rate', 'power']), value: 0.2 });
+    const bad = () => (rng.chance(0.7)
+      ? { op: 'add', value: -Math.max(1, Math.round(expected * rng.range(0.15, 0.4))) }
+      : { op: 'mul', value: 0.5 });
+
+    const roll = rng.next();
+    let good;
+    let other;
+    if (index === 0) { good = add(); other = add(); }
+    else if (roll < 0.4) { good = add(); other = bad(); }
+    else if (roll < 0.55) { good = mul(); other = bad(); }
+    else if (roll < 0.75) { good = add(); other = mul(); }
+    else if (roll < 0.9) { good = add(); other = boost(); }
+    else { good = add(); other = add(); }
+
+    const pair = rng.chance(0.5) ? [good, other] : [other, good];
+    // Shooting an add gate raises its number, up to `limit`.
+    return pair.map((g) => ({
+      ...g,
+      limit: g.op === 'add' ? g.value + Math.max(2, Math.round(expected * 0.35)) : g.value,
+    }));
+  }
+
+  function makeWave(rng, n, totalHp, expected) {
+    const kinds = ['runner'];
+    if (n >= 2) kinds.push('sprinter');
+    if (n >= 3) kinds.push('brute');
+    const main = rng.pick(kinds);
+    const count = main === 'brute' ? rng.int(2, 5) : rng.int(9, 16 + Math.min(14, n));
+    const shape = rng.pick(['cluster', 'line', 'scatter', 'column']);
+    const centre = rng.range(-2.8, 2.8);
+    const small = kinds.filter((k) => k !== 'brute');
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      let kind = main;
+      if (main !== 'brute' && rng.chance(0.15)) kind = rng.pick(small);
+      let x;
+      let z;
+      if (shape === 'cluster') { x = centre + rng.range(-1.6, 1.6); z = rng.range(0, 7); }
+      else if (shape === 'line') { x = -4 + (8 * (i % 7)) / 6; z = Math.floor(i / 7) * 2.6; }
+      else if (shape === 'scatter') { x = rng.range(-4.3, 4.3); z = rng.range(0, 13); }
+      else { x = centre + ((i % 3) - 1) * 1.1; z = Math.floor(i / 3) * 1.6; }
+      if (kind === 'brute') z *= 1.8;
+      list.push({ kind, x: Math.max(-4.4, Math.min(4.4, x)), z });
+    }
+    const weight = list.reduce((s, e) => s + SS.ENEMIES[e.kind].hp, 0);
+    const powerWeight = list.reduce((s, e) => s + SS.ENEMIES[e.kind].power, 0);
+    for (const e of list) {
+      const def = SS.ENEMIES[e.kind];
+      e.hp = Math.max(1, Math.round((totalHp * def.hp) / weight));
+      e.power = Math.max(1, Math.round((expected * 1.1 * def.power) / powerWeight));
+    }
+    return list;
+  }
+
+  SS.generateLevel = function (n, seed = 1) {
+    n = Math.max(1, Math.floor(n));
+    const rng = SS.createRng(SS.hashSeed('level', seed, n));
+    const diff = SS.difficulty(n);
+    const events = [];
+    const segments = 5 + Math.min(2, Math.floor(n / 6)) + rng.int(0, 1);
+    let squad = SS.CONFIG.startSquad;
+    let tier = 0;
+    let boost = 1;
+    let t = 0.3;
+    const dps = () => squad * SS.weaponDps(SS.WEAPONS[tier]) * boost;
+    const crateAt = new Set(n > 4 ? [1, 3, 5] : [1, 3]);
+
+    for (let i = 0; i < segments; i++) {
+      const [left, right] = makeGates(rng, squad, i);
+      events.push({ t, type: 'gates', left, right, charge: Math.max(1, dps() * 0.12) });
+
+      // Assume the player takes the better gate and loses a few soldiers.
+      const best = Math.max(SS.applyGate(squad, left), SS.applyGate(squad, right));
+      if (best <= squad * 1.15) boost *= 1.2;
+      squad = Math.min(SS.CONFIG.maxSquad * 0.6, Math.max(squad, best * 0.93));
+
+      events.push({ t: t + 2.6, type: 'wave', enemies: makeWave(rng, n, dps() * 2.1 * diff, squad) });
+
+      if (crateAt.has(i)) {
+        events.push({ t: t + 5.2, type: 'crate', x: rng.pick([-3, 0, 3]), hp: Math.max(5, Math.round(dps() * 0.75)) });
+        tier = Math.min(SS.WEAPONS.length - 1, tier + 1);
+        t += 1.6;
+      }
+      t += rng.range(6.6, 7.8);
+    }
+
+    t += 1.5;
+    events.push({
+      t,
+      type: 'wave',
+      boss: true,
+      enemies: [{ kind: 'boss', x: 0, z: 0, hp: Math.round(dps() * 6.5 * diff), power: SS.ENEMIES.boss.power }],
+    });
+    if (n >= 4) events.push({ t: t + 3, type: 'wave', enemies: makeWave(rng, n, dps() * 0.9 * diff, squad * 0.5) });
+
+    events.sort((a, b) => a.t - b.t);
+    return { number: n, seed, theme: (n - 1) % 5, events, length: t };
+  };
+})();

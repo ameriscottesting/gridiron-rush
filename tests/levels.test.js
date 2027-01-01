@@ -1,0 +1,55 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { SS } = require('./helpers.js');
+
+const numbers = [...Array.from({ length: 300 }, (_, i) => i + 1), 5000, 1e6, 1e9];
+
+test('the same seed and number always give the same level', () => {
+  assert.deepEqual(SS.generateLevel(12, 99), SS.generateLevel(12, 99));
+});
+
+test('different numbers and different seeds give different levels', () => {
+  const layouts = new Set();
+  for (let n = 1; n <= 200; n++) layouts.add(JSON.stringify(SS.generateLevel(n, 7).events));
+  for (let s = 100; s < 300; s++) layouts.add(JSON.stringify(SS.generateLevel(5, s).events));
+  assert.equal(layouts.size, 400);
+});
+
+test('every level, however high, is well formed', () => {
+  for (const n of numbers) {
+    const { events } = SS.generateLevel(n, 3);
+    assert.ok(events.length > 10);
+    assert.equal(events.filter((e) => e.boss).length, 1, `level ${n} has one boss`);
+    for (let i = 1; i < events.length; i++) assert.ok(events[i].t >= events[i - 1].t, 'events are in order');
+    for (const e of events.flatMap((ev) => ev.enemies || [])) {
+      assert.ok(Number.isSafeInteger(e.hp) && e.hp >= 1, `level ${n} enemy health`);
+      assert.ok(Math.abs(e.x) < SS.CONFIG.roadHalf && e.z >= 0, 'enemy is on the road');
+      assert.ok(SS.ENEMIES[e.kind], 'enemy kind exists');
+    }
+  }
+});
+
+test('every pair of gates offers at least one good choice', () => {
+  for (const n of numbers) {
+    for (const e of SS.generateLevel(n, 11).events.filter((ev) => ev.type === 'gates')) {
+      assert.ok(SS.isGoodGate(e.left) || SS.isGoodGate(e.right), `level ${n}`);
+    }
+  }
+});
+
+test('difficulty keeps rising but never passes its ceiling', () => {
+  assert.ok(SS.difficulty(1) < SS.difficulty(10) && SS.difficulty(10) < SS.difficulty(50));
+  assert.ok(SS.difficulty(1e9) <= 5);
+});
+
+test('tougher enemies are introduced gradually', () => {
+  const kinds = (n) => {
+    const found = new Set();
+    for (let s = 0; s < 40; s++) {
+      for (const ev of SS.generateLevel(n, s).events) for (const e of ev.enemies || []) found.add(e.kind);
+    }
+    return [...found].sort();
+  };
+  assert.deepEqual(kinds(1), ['boss', 'runner']);
+  assert.deepEqual(kinds(3), ['boss', 'brute', 'runner', 'sprinter']);
+});
