@@ -16,7 +16,8 @@ wait_for() { # text, how many times
   echo "Never saw '$1'"; log; return 1
 }
 
-# Taps whatever shows this text, on any screen.
+# Taps whatever shows this text, on any screen. A second argument is a command to
+# run on the phone straight after the tap.
 tap_on() {
   for _ in $(seq 1 10); do
     adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
@@ -32,8 +33,7 @@ for node in re.findall(r'<node [^>]*>', open('smoke/screen.xml', errors='replace
 PY
     )
     if [ -n "$spot" ]; then
-      # shellcheck disable=SC2086
-      adb shell input tap $spot
+      adb shell "input tap $spot; ${2:-true}"
       return 0
     fi
     sleep 1
@@ -82,23 +82,32 @@ wait_for picture 1
 sleep 2
 adb exec-out screencap -p > smoke/picture.png
 
-# Android may restart the app's screen while a picture is being chosen, which a
-# new text size causes every time. The picture must still arrive.
-menus=$(count menu)
-tap_on 'Remove helmet picture'
-wait_for menu $((menus + 1))
-pictures=$(count picture)
-tap_on 'Add helmet picture'
-sleep 3
-adb shell settings put system font_scale 1.15
-sleep 5
-tap_on 'Photo taken'
-wait_for picture $((pictures + 1))
-wait_for menu $((menus + 3)) # one for the restart, one for the new picture
-sleep 2
-adb exec-out screencap -p > smoke/restarted.png
-adb shell settings put system font_scale 1.0
-wait_for menu $((menus + 4))
+# Android may restart the app's screen around the moment a picture is chosen. A
+# new text size causes that: once before the choice, and twice right around it.
+# The picture must always be there afterwards.
+for pause in 5 0 0.3; do
+  tap_on 'Remove helmet picture'
+  sleep 1
+  menus=$(count menu)
+  tap_on 'Add helmet picture'
+  sleep 3
+  if [ "$pause" = 5 ]; then
+    adb shell settings put system font_scale 1.15
+    sleep 5
+    tap_on 'Photo taken'
+  else
+    tap_on 'Photo taken' "sleep $pause; settings put system font_scale 1.15"
+  fi
+  sleep 5
+  adb exec-out screencap -p > "smoke/restarted-$pause.png"
+  wait_for menu $((menus + 1)) # the restart
+  menus=$(count menu)
+  adb shell settings put system font_scale 1.0
+  wait_for menu $((menus + 1))
+  sleep 2
+done
+adb shell uiautomator dump /sdcard/screen.xml > /dev/null
+adb exec-out cat /sdcard/screen.xml | grep -q 'Remove helmet picture' || { echo 'The picture was lost'; exit 1; }
 
 tap_on 'Play level 1'
 wait_for playing 1
