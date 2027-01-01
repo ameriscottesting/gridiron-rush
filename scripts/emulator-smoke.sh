@@ -51,9 +51,10 @@ rows = b''.join(b'\0' + b''.join(b'\xc6\x0c\x30' if abs(x - 100) + abs(y - 100) 
 open('smoke/diamond.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 200, 200, 8, 2, 0, 0, 0))
     + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 PY
-adb shell mkdir -p /sdcard/Pictures
-adb push smoke/diamond.png /sdcard/Pictures/diamond.png
-adb shell content call --uri content://media --method scan_volume --arg external_primary # tells Android about it
+for _ in $(seq 1 20); do # shared storage is not ready right after starting up
+  adb push smoke/diamond.png /sdcard/Pictures/diamond.png && break
+  sleep 2
+done
 
 adb install -r "$APK"
 # Otherwise Android shows a "viewing full screen" tip over the game.
@@ -72,6 +73,7 @@ wait_for menu 2
 sleep 2
 adb exec-out screencap -p > smoke/menu.png
 
+adb shell content call --uri content://media --method scan_volume --arg external_primary # shows the picture in the picker
 tap_on 'Add helmet picture'
 sleep 3
 adb exec-out screencap -p > smoke/picker.png
