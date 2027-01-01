@@ -151,7 +151,8 @@
   }
 
   function handleFx() {
-    for (const fx of game.fx) {
+    const all = game.fx.splice(0); // emptied first, so nothing is shown twice
+    for (const fx of all) {
       view.on(fx, game);
       audio.on(fx);
       if (fx.type === 'boss') banner('Here comes the big guy!');
@@ -159,10 +160,10 @@
       if (fx.type === 'gate' && fx.op === 'rate') banner('Faster throws!');
       if (fx.type === 'gate' && fx.op === 'power') banner('Stronger throws!');
     }
-    game.fx.length = 0;
   }
 
   function frame(now) {
+    requestAnimationFrame(frame); // first, so that no mistake below can stop the game
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
     if (mode === 'playing') {
@@ -178,8 +179,12 @@
       $('ball').textContent = `${SS.BALLS[game.ball].name} football`;
       if (game.status !== 'playing') finish();
     }
-    view.draw(game, mode === 'paused' ? 0 : dt);
-    requestAnimationFrame(frame);
+    try {
+      view.draw(game, mode === 'paused' ? 0 : dt);
+    } catch (e) {
+      console.error(`Gridiron Rush: could not draw: ${e.message}`);
+      view.recover();
+    }
   }
 
   // Drag anywhere: the squad moves by as much as the finger does.

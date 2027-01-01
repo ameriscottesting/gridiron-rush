@@ -41,6 +41,7 @@ There is nothing to install first. The tests cover:
 - **Teams:** you never play yourself, and the two jerseys on the field never look alike.
 - **Balance:** a simple bot plays hundreds of random levels to check that early ones can be won without upgrades, very high ones can be won with them, and a career of 60 levels never gets stuck.
 - **Pictures:** each team keeps its own, plain backgrounds are removed, and anything that is not a picture is ignored.
+- **Drawing:** whole levels are played and drawn to the very end, in every kind of weather.
 - **Saves:** losing keeps your level, and damaged save data never breaks the game.
 - **The real app:** on GitHub, every change is installed on an Android emulator, which picks a team, adds a helmet picture, starts a level and uses the back button.
 

@@ -793,6 +793,7 @@
       }
       for (const r of rings) {
         r.time += dt;
+        if (r.time < 0) continue; // it starts a little later
         const k = r.time / r.life;
         c.globalAlpha = Math.max(0, 1 - k);
         c.strokeStyle = r.color;
@@ -902,6 +903,6 @@
     }
 
     resize();
-    return { draw, on, setTeams, unit: () => unit };
+    return { draw, on, setTeams, recover: resize, unit: () => unit };
   };
 })();
