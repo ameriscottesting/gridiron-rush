@@ -10,7 +10,7 @@
     crowdSpeed: 5.5,
     scrollSpeed: 9,
     throwSpeed: 60,
-    throwRange: 36,
+    throwRange: 30,
     maxStreams: 10,
     maxSquad: 999,
     moveSpeed: 20,
@@ -19,13 +19,13 @@
 
   // Footballs are ordered: each crate you break gives you the next one.
   SS.BALLS = [
-    { id: 'leather', name: 'Old leather', rate: 3, damage: 1, count: 1, pierce: 0, splash: 0, color: '#8a5a34', laces: '#e8d5b5' },
-    { id: 'pro', name: 'Pro', rate: 4.5, damage: 1, count: 1, pierce: 0, splash: 0, color: '#b5502a', laces: '#ffffff' },
-    { id: 'green', name: 'Green', rate: 5, damage: 1.2, count: 1, pierce: 0, splash: 0, color: '#35d04f', laces: '#ffffff' },
-    { id: 'blue', name: 'Blue', rate: 2.6, damage: 1, count: 3, pierce: 0, splash: 0, color: '#2f8bff', laces: '#ffffff' },
-    { id: 'purple', name: 'Purple', rate: 10, damage: 0.95, count: 1, pierce: 0, splash: 0, color: '#b455ff', laces: '#ffffff' },
-    { id: 'red', name: 'Red', rate: 6.5, damage: 1.5, count: 1, pierce: 2, splash: 0, color: '#ff3b3b', laces: '#ffffff' },
-    { id: 'gold', name: 'Gold', rate: 3, damage: 3.4, count: 1, pierce: 0, splash: 1.6, color: '#ffcf2e', laces: '#fffbe0' },
+    { id: 'leather', name: 'Old leather', rate: 3, damage: 1, count: 1, pierce: 0, splash: 0, color: '#8a5a34', laces: '#e8d5b5', glow: '#c98a4e' },
+    { id: 'pro', name: 'Pro', rate: 4.5, damage: 1, count: 1, pierce: 0, splash: 0, color: '#b5502a', laces: '#ffffff', glow: '#ff8a4a' },
+    { id: 'green', name: 'Green', rate: 5, damage: 1.2, count: 1, pierce: 0, splash: 0, color: '#35d04f', laces: '#ffffff', glow: '#4dff6e' },
+    { id: 'blue', name: 'Blue', rate: 2.6, damage: 1, count: 3, pierce: 0, splash: 0, color: '#2f8bff', laces: '#ffffff', glow: '#4aa3ff' },
+    { id: 'purple', name: 'Purple', rate: 10, damage: 0.95, count: 1, pierce: 0, splash: 0, color: '#b455ff', laces: '#ffffff', glow: '#c874ff' },
+    { id: 'red', name: 'Red', rate: 6.5, damage: 1.5, count: 1, pierce: 2, splash: 0, color: '#ff3b3b', laces: '#ffffff', glow: '#ff5040' },
+    { id: 'gold', name: 'Gold', rate: 3, damage: 3.4, count: 1, pierce: 0, splash: 1.6, color: '#ffcf2e', laces: '#fffbe0', glow: '#ffc52e' },
   ];
   SS.ballDps = (b) => b.rate * b.damage * b.count;
 

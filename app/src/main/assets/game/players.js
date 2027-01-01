@@ -141,12 +141,12 @@
 
   SS.heldBall = (images, color) => tinted(images['player-back'], BALL, color);
 
-  SS.whitened = function (src) {
+  SS.whitened = function (src, color = 'rgba(255,255,255,.6)') {
     const s = sheet(src.width, src.height);
     const c = s.getContext('2d');
     c.drawImage(src, 0, 0);
     c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = 'rgba(255,255,255,.6)';
+    c.fillStyle = color;
     c.fillRect(0, 0, s.width, s.height);
     return s;
   };

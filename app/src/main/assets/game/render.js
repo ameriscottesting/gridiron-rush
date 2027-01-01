@@ -68,8 +68,58 @@
     return s;
   }
 
+  // Light is drawn from small ready-made pictures: a round glow and a streak
+  // that fades out towards its tail (the bottom).
+  function makeGlow(color) {
+    const s = document.createElement('canvas');
+    s.width = 64;
+    s.height = 64;
+    const c = s.getContext('2d');
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.25, color);
+    g.addColorStop(1, `${color}00`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    return s;
+  }
+
+  function makeStreak(color) {
+    const s = document.createElement('canvas');
+    s.width = 16;
+    s.height = 128;
+    const c = s.getContext('2d');
+    const along = c.createLinearGradient(0, 0, 0, 128);
+    along.addColorStop(0, color);
+    along.addColorStop(1, `${color}00`);
+    c.fillStyle = along;
+    c.fillRect(0, 0, 16, 128);
+    c.globalCompositeOperation = 'destination-in';
+    const across = c.createLinearGradient(0, 0, 16, 0);
+    across.addColorStop(0, 'rgba(0,0,0,0)');
+    across.addColorStop(0.5, '#000');
+    across.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = across;
+    c.fillRect(0, 0, 16, 128);
+    return s;
+  }
+
+  const MOST_SPARKS = 200;
+  const MOST_BODIES = 36;
+  const MOST_NUMBERS = 12;
+
   SS.createRenderer = function (canvas, images) {
     const shadow = makeShadow();
+    const gold = makeGlow('#ffc52e');
+    const white = makeGlow('#fff3c4');
+    const glows = SS.BALLS.map((b) => makeGlow(b.glow));
+    const streaks = SS.BALLS.map((b) => makeStreak(b.glow));
+    let mineGold = [];
+    let sparks = []; // glowing bits
+    let bodies = []; // defenders sent flying
+    let rings = [];
+    let golden = 0; // how long the squad still shines
+    const totals = new Map(); // damage not shown yet, by target
     const c = canvas.getContext('2d');
     const balls = SS.BALLS.map(footballs);
     const held = SS.BALLS.map(() => null);
@@ -80,6 +130,8 @@
     let crowd = [];
     let myPicture = null;
     let accents = [];
+    let ratio = 1;
+    const jolt = { x: 0, y: 0 };
     let W = 0;
     let H = 0;
     let unit = 1;
@@ -93,6 +145,7 @@
 
     function setTeams(team, opponent, picture = null) {
       if (myKit !== team || myPicture !== picture) mine = [0, 1, 2, 3].map((v) => SS.dressPlayer(images, 'player-back', team, v, picture));
+      if (myKit !== team || myPicture !== picture) mineGold = mine.map((m) => SS.whitened(m, 'rgba(255,205,50,.75)'));
       myKit = team;
       myPicture = picture;
       const kit = SS.visitorKit(opponent, team);
@@ -109,7 +162,7 @@
     }
 
     function resize() {
-      const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+      ratio = Math.min(2, globalThis.devicePixelRatio || 1);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
       canvas.width = Math.round(W * ratio);
@@ -406,7 +459,17 @@
         spots.push({ x: g.x + Math.cos(a) * d * 0.9, z: Math.sin(a) * d * 1.35, i });
       }
       spots.sort((a, b) => b.z - a.z);
-      for (const s of spots) sprite(mine[s.i % 4], s.x, s.z, 0.92, Math.floor(clock * 14 + s.i * 3), held[g.ball]);
+      if (golden > 0) {
+        const p = at(g.x, 0);
+        const r = unit * (radius + 3.2);
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = Math.min(1, golden * 3);
+        c.drawImage(gold, p.x - r, p.y - unit - r * 0.8, r * 2, r * 1.6);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+      const shine = golden > 0.12;
+      for (const s of spots) sprite((shine && (s.i * 7) % 3 === 0 ? mineGold : mine)[s.i % 4], s.x, s.z, 0.92, Math.floor(clock * 14 + s.i * 3), held[g.ball]);
       if (g.squad > 0) {
         const p = at(g.x, 0);
         label(String(g.squad), p.x, p.y - unit * (radius * 1.1 + 2.9), unit * 1.05, '#fff');
@@ -419,13 +482,15 @@
         const h = unit * p.s * (b.ball === 6 ? 1.05 : 0.8);
         const lift = unit * p.s * (1.1 + 0.9 * Math.sin((Math.min(b.z, 40) / 40) * Math.PI));
         const spin = Math.floor(clock * 24 + b.x * 5) & 3;
-        if (b.ball >= 5) {
-          const q = at(b.x, Math.max(0, b.z - 3));
-          c.strokeStyle = b.ball === 6 ? 'rgba(255,215,70,.45)' : 'rgba(255,70,60,.4)';
-          c.lineWidth = h * 0.4;
-          c.lineCap = 'round';
-          c.beginPath(); c.moveTo(q.x, q.y - lift); c.lineTo(p.x, p.y - lift); c.stroke();
-        }
+        const q = at(b.x - b.vx * 0.05, Math.max(0, b.z - 3 - b.ball * 0.7));
+        const length = Math.max(h, q.y - p.y);
+        const wide = h * (0.5 + b.ball * 0.05);
+        c.setTransform(ratio, 0, (-(q.x - p.x) / length) * -ratio, ratio, (p.x + jolt.x) * ratio, (p.y - lift + jolt.y) * ratio);
+        c.drawImage(streaks[b.ball], -wide / 2, 0, wide, length);
+        c.setTransform(ratio, 0, 0, ratio, jolt.x * ratio, jolt.y * ratio);
+        c.globalCompositeOperation = 'lighter';
+        if (b.ball >= 3) c.drawImage(glows[b.ball], p.x - h * 0.7, p.y - lift - h * 0.7, h * 1.4, h * 1.4);
+        c.globalCompositeOperation = 'source-over';
         c.drawImage(balls[b.ball], spin * 48, 0, 48, 64, p.x - h * 0.375, p.y - lift - h / 2, h * 0.75, h);
       }
     }
@@ -439,11 +504,122 @@
       }
     }
 
+    function spark(x, y, image, count, speed, size) {
+      for (let i = 0; i < count && sparks.length < MOST_SPARKS; i++) {
+        const a = Math.random() * 6.3;
+        const v = speed * (0.35 + Math.random() * 0.65);
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, life: 0.28 + Math.random() * 0.14, image, size });
+      }
+    }
+
+    // Hits come many at a time, so each target shows one running total.
+    function addUp(fx) {
+      const sum = totals.get(fx.target) || { damage: 0, since: clock, size: fx.size };
+      Object.assign(sum, { damage: sum.damage + fx.damage, x: fx.x, z: fx.z });
+      totals.set(fx.target, sum);
+    }
+
+    function showTotals() {
+      let shown = texts.filter((t) => t.hit).length;
+      for (const [target, sum] of totals) {
+        const big = sum.size > 1.1;
+        if (big && target.hp > 0 && clock - sum.since < 0.22) continue;
+        totals.delete(target);
+        if (shown >= MOST_NUMBERS || sum.damage < 1 || (!big && Math.random() > 0.35)) continue;
+        shown++;
+        const p = at(sum.x, Math.max(0, sum.z));
+        const u = unit * p.s;
+        texts.push({
+          x: p.x + (Math.random() - 0.5) * u * sum.size * 1.6,
+          y: p.y - u * sum.size * 2,
+          text: Math.round(sum.damage).toLocaleString('en-US'),
+          color: big ? '#ffd23e' : '#ffffff',
+          size: Math.max(0.5, big ? 0.85 : p.s * 0.85),
+          life: 0.55,
+          hit: true,
+        });
+      }
+    }
+
+    // A tackled defender spins through the air and off the field.
+    function drawBodies(dt) {
+      for (const b of bodies) {
+        b.time += dt;
+        b.x += b.vx * dt;
+        b.z += b.vz * dt;
+        b.up += b.vup * dt;
+        b.vup -= 34 * dt;
+        const p = at(b.x, Math.max(-3, b.z));
+        const h = unit * p.s * b.size * 2.5;
+        const w = (h * b.image.width) / 8 / b.image.height;
+        c.globalAlpha = Math.max(0, Math.min(1, (b.life - b.time) * 4));
+        c.save();
+        c.translate(p.x, p.y - unit * p.s * (b.up + b.size));
+        c.rotate(b.turn * b.time);
+        c.drawImage(b.image, 0, 0, b.image.width / 8, b.image.height, -w / 2, -h / 2, w, h);
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      bodies = bodies.filter((b) => b.time < b.life && b.up > -0.5);
+    }
+
+    function drawLights(dt) {
+      c.globalCompositeOperation = 'lighter';
+      for (const s of sparks) {
+        s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += unit * 16 * dt;
+        const r = s.size * Math.max(0, Math.min(1, s.life * 5));
+        c.drawImage(s.image, s.x - r, s.y - r, r * 2, r * 2);
+      }
+      for (const r of rings) {
+        r.time += dt;
+        const k = r.time / r.life;
+        c.globalAlpha = Math.max(0, 1 - k);
+        c.strokeStyle = r.color;
+        c.lineWidth = Math.max(1, r.size * 0.16 * (1 - k));
+        c.beginPath();
+        c.ellipse(r.x, r.y, r.size * (0.3 + k), r.size * (0.3 + k) * 0.42, 0, 0, 7);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+      sparks = sparks.filter((s) => s.life > 0);
+      rings = rings.filter((r) => r.time < r.life);
+    }
+
     function on(fx, g) {
       const p = at(fx.x ?? g.x, Math.max(0, fx.z ?? 0));
       const u = unit * p.s;
-      if (fx.type === 'kill') burst(p.x, p.y - u * fx.size, [theirKit.jersey, theirKit.helmet, '#79a85a'], fx.kind === 'boss' ? 50 : 6, u * 7 * fx.size, u * 0.2);
-      if (fx.type === 'boom') burst(p.x, p.y - u, ['#ffcf2e', '#fff3b0'], 5, u * 9, u * 0.24);
+      if (fx.type === 'hit') {
+        addUp(fx);
+        if (Math.random() < 0.5) spark(p.x, p.y - u * fx.size * 1.2, glows[g.ball], 1, u * 8, u * 0.45);
+      }
+      if (fx.type === 'tap' && Math.random() < 0.6) spark(p.x, p.y - u * 1.1, white, 1, u * 7, u * 0.4);
+      if (fx.type === 'kill') {
+        const boss = fx.kind === 'boss';
+        if (bodies.length < MOST_BODIES) {
+          const aside = (fx.x - g.x) * 0.4 + (Math.random() - 0.5) * 7;
+          bodies.push({
+            image: theirs[SHEET[fx.kind]].looks[fx.id % 3], x: fx.x, z: fx.z, up: 0, size: fx.size,
+            vx: aside, vz: boss ? 4 : 5 + Math.random() * 7, vup: boss ? 13 : 7 + Math.random() * 6,
+            turn: (aside < 0 ? -1 : 1) * (boss ? 3 : 6 + Math.random() * 7), time: 0, life: boss ? 1.1 : 0.7,
+          });
+        }
+        spark(p.x, p.y - u * fx.size, glows[g.ball], boss ? 60 : 2, u * 8 * fx.size, u * 0.55);
+        if (boss) {
+          shake = 0.4;
+          for (const delay of [0, 0.12, 0.24]) rings.push({ x: p.x, y: p.y, size: unit * 9, time: -delay, life: 0.7, color: '#ffd23e' });
+        }
+      }
+      if (fx.type === 'boom') {
+        spark(p.x, p.y - u, gold, 4, u * 10, u * 0.8);
+        if (rings.length < 10) rings.push({ x: p.x, y: p.y, size: u * 2, time: 0, life: 0.3, color: '#ffd23e' });
+      }
+      if (fx.change > 0) {
+        golden = 0.32;
+        if (fx.type === 'gate') rings.push({ x: p.x, y: p.y, size: unit * 6, time: 0, life: 0.5, color: '#ffd23e' });
+      }
+      if (fx.type === 'ball') golden = 0.5;
+      if (fx.type === 'kill') burst(p.x, p.y - u * fx.size, [theirKit.jersey, theirKit.helmet, '#79a85a'], fx.kind === 'boss' ? 50 : 3, u * 7 * fx.size, u * 0.2);
       if (fx.type === 'ball') burst(p.x, p.y - u, [SS.BALLS[fx.ball].color, '#fff', '#b9803f'], 24, u * 10, u * 0.25);
       if (fx.type === 'won') burst(W / 2, H * 0.35, [myKit.jersey, accents[0], '#ffcf2e'], 120, H * 0.5, unit * 0.3);
       if (fx.type === 'hurt') {
@@ -465,8 +641,12 @@
       scroll += SS.CONFIG.scrollSpeed * dt;
       clock += dt;
       shake = Math.max(0, shake - dt);
+      golden = Math.max(0, golden - dt);
+      showTotals();
       c.save();
-      if (shake > 0) c.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
+      jolt.x = shake > 0 ? (Math.random() - 0.5) * shake * 30 : 0;
+      jolt.y = shake > 0 ? (Math.random() - 0.5) * shake * 30 : 0;
+      c.translate(jolt.x, jolt.y);
       field(theme);
       for (const card of g.cards) { card.seen ??= clock; card.first ??= card.value; }
       const things = [
@@ -477,8 +657,10 @@
         ...g.enemies.map((o) => ({ z: o.z, draw: () => drawEnemy(o, g.time) })),
       ].sort((a, b) => b.z - a.z);
       for (const t of things) t.draw();
+      drawBodies(dt);
       drawThrows(g);
       drawSquad(g);
+      drawLights(dt);
       weather(theme);
       for (const p of parts) {
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += unit * 22 * dt;
@@ -489,7 +671,7 @@
       for (const t of texts) {
         t.life -= dt; t.y -= unit * 1.6 * dt;
         c.globalAlpha = Math.max(0, Math.min(1, t.life * 2));
-        label(t.text, t.x, t.y, unit * 0.95, t.color);
+        label(t.text, t.x, t.y, unit * 0.95 * (t.size || 1), t.color);
       }
       c.globalAlpha = 1;
       parts = parts.filter((p) => p.life > 0);

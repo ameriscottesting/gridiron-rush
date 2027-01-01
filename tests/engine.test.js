@@ -168,3 +168,14 @@ test('a big crowd getting through costs its total strength, not one player each'
   const crowd = Array.from({ length: 10 }, () => ({ kind: 'runner', x: 4, z: 0, hp: 1e6, power: 0.25, lane: true }));
   assert.equal(run(arena([wave(...crowd)]), 10, -3).squad, 2);
 });
+
+test('every hit reports its damage, and the numbers add up to the health lost', () => {
+  const g = arena([wave({ kind: 'brute', x: 0, z: 0, hp: 6, power: 1 })]);
+  let shown = 0;
+  while (g.kills === 0 && g.time < 20) {
+    SS.stepGame(g, DT, 0);
+    shown += g.fx.filter((fx) => fx.type === 'hit').reduce((s, fx) => s + fx.damage, 0);
+    g.fx.length = 0;
+  }
+  assert.ok(Math.abs(shown - 6) < 1e-6);
+});
