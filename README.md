@@ -2,7 +2,7 @@
 
 An American football squad game for Android with endless random levels and no ads. It is free and always will be.
 
-![Menu, team picker and a level on Android](docs/screenshots.png)
+![A split field by day, a night game and a snow game](docs/screenshots.png)
 
 Pick your team, or stay with New England. Your players stand at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
 
