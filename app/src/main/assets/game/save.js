@@ -14,7 +14,7 @@
       coins: whole(s.coins, 0, Number.MAX_SAFE_INTEGER, 0),
       seed: whole(s.seed, 0, 4294967295, newSeed),
       muted: s.muted === true,
-      team: SS.teamById(s.team) ? s.team : null, // null: not chosen yet
+      team: SS.teamById(s.team) ? s.team : SS.DEFAULT_TEAM,
       upgrades,
     };
   };

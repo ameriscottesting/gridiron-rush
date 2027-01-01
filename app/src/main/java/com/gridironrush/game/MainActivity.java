@@ -1,18 +1,25 @@
 package com.gridironrush.game;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 /** Shows the game, which lives in assets/game, full screen. */
 public class MainActivity extends Activity {
+    private static final int PICK_PICTURE = 1;
+
     private WebView web;
+    private ValueCallback<Uri[]> picked;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -33,6 +40,22 @@ public class MainActivity extends Activity {
                 boolean error = m.messageLevel() == ConsoleMessage.MessageLevel.ERROR;
                 Log.println(error ? Log.ERROR : Log.INFO, "GridironRush", m.message());
                 return true;
+            }
+
+            // Lets the player choose a helmet picture. Needs no permission: the
+            // app only ever sees the one file that was chosen.
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (picked != null) picked.onReceiveValue(null);
+                picked = callback;
+                try {
+                    startActivityForResult(params.createIntent(), PICK_PICTURE);
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    picked = null;
+                    return false;
+                }
             }
         });
         setContentView(web);
@@ -59,6 +82,14 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("gridironBack()", handled -> {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_PICTURE || picked == null) return;
+        picked.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        picked = null;
     }
 
     @Override

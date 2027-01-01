@@ -16,26 +16,70 @@ wait_for() { # text, how many times
   echo "Never saw '$1'"; log; return 1
 }
 
+# Taps whatever shows this text, on any screen.
+tap_on() {
+  for _ in $(seq 1 10); do
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > smoke/screen.xml || true
+    spot=$(python3 - "$1" <<'PY'
+import re, sys
+for node in re.findall(r'<node [^>]*>', open('smoke/screen.xml', errors='replace').read()):
+    if re.search(r'(?:text|content-desc)="[^"]*' + re.escape(sys.argv[1]), node):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        if x2 > x1 and y2 > y1:
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PY
+    )
+    if [ -n "$spot" ]; then
+      # shellcheck disable=SC2086
+      adb shell input tap $spot
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Could not find '$1' on the screen"; adb exec-out screencap -p > smoke/not-found.png; return 1
+}
+
+# A made-up helmet picture: a red diamond on white.
+python3 - <<'PY'
+import struct, zlib
+def chunk(kind, data):
+    return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+rows = b''.join(b'\0' + b''.join(b'\xc6\x0c\x30' if abs(x - 100) + abs(y - 100) < 80 else b'\xff\xff\xff'
+                for x in range(200)) for y in range(200))
+open('smoke/diamond.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 200, 200, 8, 2, 0, 0, 0))
+    + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+PY
+adb push smoke/diamond.png /sdcard/Download/diamond.png
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/diamond.png > /dev/null
+
 adb install -r "$APK"
 # Otherwise Android shows a "viewing full screen" tip over the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity"
-wait_for teams 1
-sleep 2
-adb exec-out screencap -p > smoke/teams.png
-
-read -r W H < <(adb shell wm size | tail -1 | sed -E 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/')
-adb shell input tap $((W / 3)) $((H / 2)) # any team will do
 wait_for menu 1
 sleep 2
 adb exec-out screencap -p > smoke/menu.png
 
-for percent in 42 45 39 48 36 51 33; do # the Play button sits near the middle
-  [ "$(count playing)" -ge 1 ] && break
-  adb shell input tap $((W / 2)) $((H * percent / 100))
-  sleep 1
-done
+read -r W H < <(adb shell wm size | tail -1 | sed -E 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/')
+tap_on 'New England' # opens the team picker
+wait_for teams 1
+sleep 2
+adb exec-out screencap -p > smoke/teams.png
+tap_on 'New England'
+wait_for menu 2
+
+tap_on 'Add helmet picture'
+sleep 3
+adb exec-out screencap -p > smoke/picker.png
+tap_on 'diamond.png'
+wait_for picture 1
+sleep 2
+adb exec-out screencap -p > smoke/picture.png
+
+tap_on 'Play level 1'
 wait_for playing 1
 adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 4)) $((H * 3 / 4)) 400
 sleep 5

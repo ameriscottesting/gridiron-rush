@@ -19,11 +19,14 @@
 
   const store = () => SS.writeSave(localStorage, save);
 
-  const myTeam = () => SS.teamById(save.team) || SS.TEAMS[0];
+  const myTeam = () => SS.teamById(save.team);
+  const pictures = SS.loadPictures(localStorage);
+  const opened = {}; // pictures ready to draw, by team
+  for (const id of Object.keys(pictures)) opened[id] = await SS.openPicture(pictures[id]).catch(() => null);
   const opponent = () => SS.opponentFor(save.level, save.seed, myTeam().id);
 
   function newGame() {
-    view.setTeams(myTeam(), opponent());
+    view.setTeams(myTeam(), opponent(), opened[save.team]);
     return SS.createGame(SS.generateLevel(save.level, save.seed), save.upgrades);
   }
 
@@ -50,7 +53,8 @@
     $('play').textContent = `Play level ${save.level}`;
     $('next').textContent = `Next opponent: ${opponent().name}`;
     $('team-name').textContent = myTeam().name;
-    SS.drawHelmet($('team-helmet'), myTeam());
+    SS.drawHelmet($('team-helmet'), myTeam(), opened[save.team]);
+    $('picture').textContent = opened[save.team] ? 'Remove helmet picture' : 'Add helmet picture';
     $('sound').textContent = save.muted ? 'Sound: off' : 'Sound: on';
     $('upgrades').replaceChildren(...Object.entries(SS.UPGRADES).map(([id, u]) => {
       const level = save.upgrades[id];
@@ -90,7 +94,7 @@
       const helmet = document.createElement('canvas');
       helmet.width = 120;
       helmet.height = 120;
-      SS.drawHelmet(helmet, team);
+      SS.drawHelmet(helmet, team, opened[team.id]);
       button.className = team.id === save.team ? 'team chosen' : 'team';
       button.append(helmet, team.name);
       button.onclick = () => {
@@ -208,6 +212,34 @@
   $('quit').onclick = openMenu;
   $('to-menu').onclick = openMenu;
   $('team').onclick = openTeams;
+  $('picture').onclick = () => {
+    if (!opened[save.team]) {
+      $('picture-file').click();
+      return;
+    }
+    delete pictures[save.team];
+    delete opened[save.team];
+    SS.writePictures(localStorage, pictures);
+    openMenu();
+  };
+  $('picture-file').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const team = save.team;
+    try {
+      const url = await SS.preparePicture(file);
+      const picture = await SS.openPicture(url);
+      pictures[team] = url;
+      if (!SS.writePictures(localStorage, pictures)) throw new Error('No space');
+      opened[team] = picture;
+      console.log('Gridiron Rush: picture');
+    } catch (err) {
+      if (!opened[team]) delete pictures[team];
+      banner('That picture did not work');
+    }
+    if (mode === 'menu') openMenu();
+  };
   $('sound').onclick = () => {
     save.muted = !save.muted;
     audio.setMuted(save.muted);
@@ -223,7 +255,7 @@
 
   // The Android back button calls this. False means "leave the app".
   globalThis.gridironBack = function () {
-    if (mode === 'menu' || (mode === 'teams' && !save.team)) return false;
+    if (mode === 'menu') return false;
     if (mode === 'playing') pause();
     else if (mode === 'paused') resume();
     else openMenu();
@@ -232,7 +264,6 @@
   globalThis.gridiron = { get game() { return game; }, get mode() { return mode; }, aim: (x) => { targetX = x; } };
 
   store();
-  if (save.team) openMenu();
-  else openTeams();
+  openMenu();
   requestAnimationFrame(frame);
 })();

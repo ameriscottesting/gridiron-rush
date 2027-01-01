@@ -4,5 +4,5 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
     </style>
     <color name="background">#10131C</color>
-    <color name="icon_background">#2F7A3A</color>
+    <color name="icon_background">#002244</color>
 </resources>

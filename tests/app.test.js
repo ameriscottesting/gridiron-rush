@@ -25,7 +25,7 @@ test('game files never use the network', () => {
 test('every file the page loads exists, and every element the code uses is on the page', () => {
   const html = read(path.join(game, 'index.html'));
   const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(files.length >= 10);
+  assert.ok(files.length >= 11);
   for (const f of files) assert.ok(fs.existsSync(path.join(game, f)), f);
   for (const [, list] of read(path.join(game, 'players.js')).matchAll(/NUMBERS = \{([\s\S]*?)\}/g)) {
     for (const [, name] of list.matchAll(/'(player-[a-z]+)'/g)) assert.ok(fs.existsSync(path.join(game, `${name}.png`)), name);

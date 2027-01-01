@@ -71,21 +71,70 @@
     c.globalAlpha = 1;
   }
 
+  // Some layers hold several parts, so parts of each frame get their own colour.
+  // Areas are shares of the frame: left, top, right, bottom.
+  const HEAD = [0.36, 0, 0.64, 0.3];
+  const LEGS = [0.28, 0.47, 0.72, 0.8];
+  const SHINS = [0, 0.66, 1, 1];
+
+  function recolor(s, img, layer, [l, t, r, b], color) {
+    const w = s.width / FRAMES;
+    const h = s.height;
+    const c = s.getContext('2d');
+    const part = tinted(img, layer, color);
+    for (let f = 0; f < FRAMES; f++) {
+      const box = [Math.round((f + l) * w), Math.round(t * h), Math.round((r - l) * w), Math.round((b - t) * h)];
+      c.clearRect(...box);
+      c.drawImage(part, ...box, ...box);
+    }
+    return s;
+  }
+
+  // The player's own picture, on the back of the helmet where it can be seen.
+  function addPicture(s, img, picture) {
+    const w = s.width / FRAMES;
+    const h = s.height;
+    const size = h * 0.085;
+    const scale = Math.min(size / picture.width, size / picture.height);
+    const decal = sheet(s.width, h);
+    const d = decal.getContext('2d');
+    for (let f = 0; f < FRAMES; f++) {
+      const bob = -0.012 * Math.cos((f / FRAMES) * Math.PI * 4 + 0.6);
+      d.drawImage(picture, (f + 0.5) * w - (picture.width * scale) / 2, (0.185 + bob) * h - (picture.height * scale) / 2, picture.width * scale, picture.height * scale);
+    }
+    const shell = tinted(img, HELMET);
+    shell.getContext('2d').globalCompositeOperation = 'lighter';
+    shell.getContext('2d').drawImage(tinted(img, TRIM), 0, 0);
+    d.globalCompositeOperation = 'destination-in';
+    d.drawImage(shell, 0, 0);
+    s.getContext('2d').drawImage(decal, 0, 0);
+  }
+
   // Returns an image with all frames side by side for one player.
-  SS.dressPlayer = function (images, name, kit, variant) {
+  SS.dressPlayer = function (images, name, kit, variant, picture) {
     const img = images[name];
     const jersey = tinted(img, JERSEY, kit.jersey);
-    addNumbers(jersey, name, NUMBERS[name][variant % 4], kit.trim);
+    addNumbers(jersey, name, NUMBERS[name][variant % 4], kit.number);
+    const trim = tinted(img, TRIM, kit.sleeve);
+    recolor(trim, img, TRIM, LEGS, kit.side);
+    recolor(trim, img, TRIM, HEAD, kit.stripe || kit.helmet);
+    const gear = tinted(img, GEAR);
+    recolor(gear, img, GEAR, SHINS, kit.socks);
+    if (name !== 'player-back') recolor(gear, img, GEAR, HEAD, kit.mask);
     const s = sheet(img.width, img.height / 8);
     const c = s.getContext('2d');
     c.globalCompositeOperation = 'lighter'; // layers meet without seams
     c.drawImage(jersey, 0, 0);
     c.drawImage(tinted(img, HELMET, kit.helmet), 0, 0);
     c.drawImage(tinted(img, PANTS, kit.pants), 0, 0);
-    c.drawImage(tinted(img, TRIM, kit.trim), 0, 0);
+    c.drawImage(trim, 0, 0);
     c.drawImage(tinted(img, SKIN, TONES[variant % 4]), 0, 0);
-    c.drawImage(tinted(img, GEAR), 0, 0);
+    c.drawImage(gear, 0, 0);
+    c.globalAlpha = 0.4; // stadium light: dark jerseys keep their true colour
+    c.drawImage(s, 0, 0);
+    c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
+    if (picture && name === 'player-back') addPicture(s, img, picture);
     c.drawImage(tinted(img, SHINE), 0, 0);
     return s;
   };
@@ -103,7 +152,7 @@
   };
 
   // A helmet seen from the side, for the team picker.
-  SS.drawHelmet = function (canvas, kit) {
+  SS.drawHelmet = function (canvas, kit, picture) {
     const c = canvas.getContext('2d');
     const k = canvas.width / 100;
     c.setTransform(k, 0, 0, k, 0, 0);
@@ -115,9 +164,18 @@
     c.fill(shell);
     c.save();
     c.clip(shell);
-    c.strokeStyle = kit.trim === kit.helmet ? kit.jersey : kit.trim;
-    c.lineWidth = 8;
-    c.stroke(new Path2D('M10 50 C12 22 34 13 54 14 C76 15 86 28 90 44'));
+    if (kit.stripe) {
+      c.strokeStyle = kit.stripe;
+      c.lineWidth = kit.tiger ? 5 : 7;
+      const lines = kit.tiger
+        ? 'M30 8 C24 20 24 30 30 40 M46 6 C40 20 42 30 48 40 M62 6 C58 18 60 26 68 36 M14 34 C20 42 22 50 20 62 M78 14 C74 22 78 30 86 36'
+        : 'M10 50 C12 22 34 13 54 14 C76 15 86 28 90 44';
+      c.stroke(new Path2D(lines));
+    }
+    if (picture) {
+      const k2 = Math.min(38 / picture.width, 32 / picture.height);
+      c.drawImage(picture, 45 - (picture.width * k2) / 2, 37 - (picture.height * k2) / 2, picture.width * k2, picture.height * k2);
+    }
     const light = c.createRadialGradient(42, 26, 2, 46, 46, 56);
     light.addColorStop(0, 'rgba(255,255,255,.6)');
     light.addColorStop(0.3, 'rgba(255,255,255,.08)');
@@ -130,9 +188,13 @@
     c.stroke(shell);
     c.fillStyle = 'rgba(0,0,0,.55)';
     c.beginPath(); c.arc(43, 58, 4.5, 0, 7); c.fill();
-    c.strokeStyle = '#c9ced6';
-    c.lineWidth = 4;
+    c.strokeStyle = 'rgba(255,255,255,.4)'; // keeps dark face masks visible
+    c.lineWidth = 5.5;
     c.lineCap = 'round';
-    c.stroke(new Path2D('M60 58 L93 56 M60 69 L92 68 M93 50 C96 60 95 72 88 82 L62 80'));
+    const mask = new Path2D('M60 58 L93 56 M60 69 L92 68 M93 50 C96 60 95 72 88 82 L62 80');
+    c.stroke(mask);
+    c.strokeStyle = kit.mask;
+    c.lineWidth = 4;
+    c.stroke(mask);
   };
 })();

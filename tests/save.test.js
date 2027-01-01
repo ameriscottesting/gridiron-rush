@@ -12,7 +12,7 @@ test('progress survives saving and loading', () => {
 });
 
 test('a missing or damaged save starts a fresh game', () => {
-  const fresh = { level: 1, coins: 0, seed: 77, muted: false, team: null, upgrades: { squad: 0, damage: 0, rate: 0 } };
+  const fresh = { level: 1, coins: 0, seed: 77, muted: false, team: 'new-england', upgrades: { squad: 0, damage: 0, rate: 0 } };
   for (const text of [null, '', '{broken', '[]', '"hi"', '{"level":"x","coins":null}']) {
     assert.deepEqual(SS.loadSave(memory(text), 77), fresh, String(text));
   }
@@ -38,8 +38,9 @@ test('impossible values are brought back into range', () => {
   assert.deepEqual(s.upgrades, { squad: SS.UPGRADES.squad.max, damage: 0, rate: 2 });
 });
 
-test('a team that does not exist is forgotten, so the picker opens again', () => {
-  assert.equal(SS.cleanSave({ team: 'atlantis' }).team, null);
+test('you start with New England, also when the saved team does not exist', () => {
+  assert.equal(SS.cleanSave(null).team, 'new-england');
+  assert.equal(SS.cleanSave({ team: 'atlantis' }).team, 'new-england');
   assert.equal(SS.cleanSave({ team: 'dallas' }).team, 'dallas');
 });
 

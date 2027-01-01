@@ -61,6 +61,8 @@
     let myKit = null;
     let theirKit = null;
     let crowd = [];
+    let myPicture = null;
+    let accents = [];
     let W = 0;
     let H = 0;
     let unit = 1;
@@ -72,9 +74,10 @@
     let parts = [];
     let texts = [];
 
-    function setTeams(team, opponent) {
-      if (myKit !== team) mine = [0, 1, 2, 3].map((v) => SS.dressPlayer(images, 'player-back', team, v));
+    function setTeams(team, opponent, picture = null) {
+      if (myKit !== team || myPicture !== picture) mine = [0, 1, 2, 3].map((v) => SS.dressPlayer(images, 'player-back', team, v, picture));
       myKit = team;
+      myPicture = picture;
       const kit = SS.visitorKit(opponent, team);
       if (!theirKit || kit.id !== theirKit.id || kit.jersey !== theirKit.jersey) {
         theirs = {};
@@ -84,7 +87,8 @@
         }
       }
       theirKit = kit;
-      crowd = [team.jersey, team.jersey, team.trim, '#d8d2c8', '#8d8a90', '#3c3f4a', kit.jersey, kit.trim];
+      crowd = [team.jersey, team.jersey, team.helmet, '#d8d2c8', '#8d8a90', '#3c3f4a', kit.jersey, kit.number];
+      accents = [team.sleeve, team.number, team.helmet, '#ffffff'].filter((color) => SS.colorGap(color, team.jersey) > 90);
     }
 
     function resize() {
@@ -145,7 +149,7 @@
         const w = (p) => p.y - unit * p.s * 1.1;
         c.fillStyle = myKit.jersey;
         c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(b.x, w(b)); c.lineTo(a.x, w(a)); c.fill();
-        c.strokeStyle = myKit.trim;
+        c.strokeStyle = accents[0];
         c.lineWidth = 2;
         c.beginPath(); c.moveTo(a.x, w(a)); c.lineTo(b.x, w(b)); c.stroke();
       }
@@ -226,6 +230,19 @@
             }
           }
         }
+      }
+      // Your own picture is painted on the 50 yard line.
+      for (let i = 16; myPicture && i >= -2; i--) {
+        const id = first + i;
+        const z = id * five - scroll;
+        if (((id % 20) + 20) % 20 !== 10 || z < -5 || z > 60) continue;
+        const p = at(0, z);
+        const top = at(0, z + 2.2).y;
+        const low = at(0, Math.max(-6, z - 2.2)).y;
+        const w = (unit * p.s * 4.4 * myPicture.width) / myPicture.height;
+        c.globalAlpha = 0.8;
+        c.drawImage(myPicture, p.x - w / 2, top, w, low - top);
+        c.globalAlpha = 1;
       }
       strip(-5.7, -5, -6, 95, '#f5f5f5');
       strip(5, 5.7, -6, 95, '#f5f5f5');
@@ -373,10 +390,10 @@
     function on(fx, g) {
       const p = at(fx.x ?? g.x, Math.max(0, fx.z ?? 0));
       const u = unit * p.s;
-      if (fx.type === 'kill') burst(p.x, p.y - u * fx.size, [theirKit.jersey, theirKit.trim, '#79a85a'], fx.kind === 'boss' ? 50 : 6, u * 7 * fx.size, u * 0.2);
+      if (fx.type === 'kill') burst(p.x, p.y - u * fx.size, [theirKit.jersey, theirKit.helmet, '#79a85a'], fx.kind === 'boss' ? 50 : 6, u * 7 * fx.size, u * 0.2);
       if (fx.type === 'boom') burst(p.x, p.y - u, ['#ffcf2e', '#fff3b0'], 5, u * 9, u * 0.24);
       if (fx.type === 'ball') burst(p.x, p.y - u, [SS.BALLS[fx.ball].color, '#fff', '#b9803f'], 24, u * 10, u * 0.25);
-      if (fx.type === 'won') burst(W / 2, H * 0.35, [myKit.jersey, myKit.trim, '#ffcf2e'], 120, H * 0.5, unit * 0.3);
+      if (fx.type === 'won') burst(W / 2, H * 0.35, [myKit.jersey, accents[0], '#ffcf2e'], 120, H * 0.5, unit * 0.3);
       if (fx.type === 'hurt') {
         shake = 0.25;
         texts.push({ x: p.x, y: p.y - unit * 2, text: `\u2212${fx.lost}`, color: '#ff6b6b', life: 0.9 });
