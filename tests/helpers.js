@@ -38,8 +38,8 @@ function botTarget(g) {
   return best ? best.x : 0;
 }
 
-function playLevel(n, seed = 1, upgrades = {}, control = botTarget) {
-  const g = SS.createGame(SS.generateLevel(n, seed), upgrades);
+function playLevel(n, seed = 1, upgrades = {}, control = botTarget, losses = 0) {
+  const g = SS.createGame(SS.generateLevel(n, seed, losses), upgrades);
   let ticks = 0;
   let aim = 0;
   while (g.status === 'playing' && ticks++ < 60 * 240) {
@@ -50,4 +50,20 @@ function playLevel(n, seed = 1, upgrades = {}, control = botTarget) {
   return g;
 }
 
-module.exports = { SS, DT, botTarget, playLevel };
+// Someone clumsier: sees things almost half a second late, aims a little off, and
+// never plays a level the same way twice (`luck` is the seed).
+function person(luck) {
+  const rng = SS.createRng(luck);
+  let calls = 0;
+  let aim = 0;
+  let next = 0;
+  return (g) => {
+    if (calls++ % 6 === 0) {
+      aim = next;
+      next = botTarget(g) + rng.range(-0.8, 0.8);
+    }
+    return aim;
+  };
+}
+
+module.exports = { SS, DT, botTarget, person, playLevel };

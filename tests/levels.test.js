@@ -46,7 +46,15 @@ test('the gold football can be reached in every level from 12 on', () => {
 
 test('difficulty keeps rising but never passes its ceiling', () => {
   assert.ok(SS.difficulty(1) < SS.difficulty(10) && SS.difficulty(10) < SS.difficulty(50));
-  assert.ok(SS.difficulty(1e9) <= 5);
+  assert.ok(SS.difficulty(1e9) <= 8);
+});
+
+test('after a loss the same level comes back with slightly weaker opponents', () => {
+  const health = (losses) => SS.generateLevel(9, 5, losses).events.flatMap((e) => e.enemies || []).reduce((s, e) => s + e.hp, 0);
+  const layout = (losses) => SS.generateLevel(9, 5, losses).events.map((e) => [e.t, e.type, e.side, e.left, e.right, e.cards]);
+  assert.ok(health(1) < health(0) && health(3) < health(1));
+  assert.ok(health(100) > health(0) / 2, 'but never much weaker');
+  assert.deepEqual(layout(3), layout(0));
 });
 
 test('tougher enemies are introduced gradually', () => {

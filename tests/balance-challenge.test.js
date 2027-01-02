@@ -9,7 +9,9 @@ test('standing still loses, so the player matters', () => {
   assert.ok(won <= 4, `won ${won} of 20 without moving`);
 });
 
-test('high levels need upgrades', () => {
-  const won = wins((seed) => playLevel(60, seed));
-  assert.ok(won <= 2, `won ${won} of 20 with no upgrades`);
+test('from level 6 on you need upgrades', () => {
+  for (const n of [6, 15, 60]) {
+    const won = wins((seed) => playLevel(n, seed));
+    assert.ok(won <= 4, `won ${won} of 20 on level ${n} with no upgrades`);
+  }
 });

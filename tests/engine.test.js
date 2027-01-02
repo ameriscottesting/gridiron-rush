@@ -2,10 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SS, DT } = require('./helpers.js');
 
-// A level with nothing in it but what the test adds; `later` keeps it running.
+// Four players and nothing else but what the test adds; `later` keeps it running.
 function arena(events = [], upgrades) {
   const later = { t: 1e6, type: 'wave', enemies: [] };
-  return SS.createGame({ number: 1, theme: 0, length: 60, events: [...events, later] }, upgrades);
+  const g = SS.createGame({ number: 1, theme: 0, length: 60, events: [...events, later] }, upgrades);
+  g.squad += 3;
+  return g;
 }
 function run(g, seconds, x = g.x) {
   for (let i = 0; i < seconds * 60 && g.status === 'playing'; i++) SS.stepGame(g, DT, x);
@@ -137,8 +139,10 @@ test('later footballs are stronger than earlier ones', () => {
 });
 
 test('upgrades change the starting squad and throws', () => {
-  const g = arena([], { squad: 3, damage: 5, rate: 2 });
-  assert.equal(g.squad, SS.CONFIG.startSquad + 3);
+  const level = SS.generateLevel(1, 1);
+  assert.equal(SS.createGame(level).squad, 1);
+  const g = SS.createGame(level, { squad: 3, damage: 5, rate: 2 });
+  assert.equal(g.squad, 4);
   assert.ok(g.damageMul > 1.39 && g.rateMul > 1.09);
 });
 
