@@ -251,6 +251,6 @@
 
   SS.reward = function (g) {
     const full = 40 + Math.min(g.level.number, 60) * 6;
-    return g.status === 'won' ? full + Math.min(100, g.squad) : Math.round(full * 0.5 * SS.progress(g));
+    return g.status === 'won' ? full + Math.min(100, g.squad) : Math.round(full * 0.7 * SS.progress(g));
   };
 })();

@@ -28,7 +28,7 @@
 
   function newGame() {
     view.setTeams(myTeam(), opponent(), opened[save.team]);
-    return SS.createGame(SS.generateLevel(mine().level, SS.hashSeed(save.team, save.seed)), mine().upgrades);
+    return SS.createGame(SS.generateLevel(mine().level, SS.hashSeed(save.team, save.seed), mine().losses), mine().upgrades);
   }
 
   // Behind the menu, your squad warms up for the next level.

@@ -55,7 +55,7 @@ function watchLevel(level, upgrades, fps = 60, control = botTarget) {
 // One level for each kind of weather.
 for (const [level, fps] of [[1, 60], [2, 30], [3, 60], [4, 60], [5, 60]]) {
   test(`level ${level} can be drawn from the kickoff until after the boss is down`, () => {
-    const { status, seen } = watchLevel(level, {}, fps);
+    const { status, seen } = watchLevel(level, { squad: 4, damage: 4, rate: 4 }, fps);
     assert.equal(status, 'won');
     for (const type of ['throw', 'hit', 'kill', 'gate', 'card', 'boss', 'boss down']) assert.ok(seen.has(type), type);
   });

@@ -12,6 +12,7 @@
     for (const id of Object.keys(SS.UPGRADES)) upgrades[id] = whole(up[id], 0, SS.UPGRADES[id].max, 0);
     return {
       level: whole(t.level, 1, Number.MAX_SAFE_INTEGER, 1),
+      losses: whole(t.losses, 0, Number.MAX_SAFE_INTEGER, 0), // on this level
       coins: whole(t.coins, 0, Number.MAX_SAFE_INTEGER, 0),
       upgrades,
     };
@@ -59,7 +60,12 @@
     const mine = save.teams[save.team];
     const coins = SS.reward(game);
     mine.coins += coins;
-    if (game.status === 'won') mine.level++;
+    if (game.status === 'won') {
+      mine.level++;
+      mine.losses = 0;
+    } else {
+      mine.losses++;
+    }
     return coins;
   };
 

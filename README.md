@@ -4,13 +4,13 @@ An American football squad game for Android with endless random levels and no ad
 
 ![A split field by day, a night game and a snow game](docs/screenshots.png)
 
-Pick your team, or stay with New England. Your players stand at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
+Pick your team, or stay with New England. You start with one player at the bottom of the field while the other team runs at you. Drag to move, and your squad throws footballs on its own.
 
 - **Gates** change your squad: `+8`, `×2`, faster throws, stronger throws. Red gates cost you players. Hitting a plus gate raises its number.
 - **Split fields:** a row of `+1` cards on one half, a packed crowd on the other. Collect cards to grow, or fight before the crowd arrives. Hitting a card raises its number. The last one brings the boss.
 - **Crates** hold the next football: old leather, pro, green, blue, purple, red and finally gold. Break one before it reaches you. From level 12 on, every level has enough crates to reach gold.
 - **Opponents** change every level, and you meet all 31 other teams before one comes back. A giant lineman ends every level. Don't let him reach you.
-- **Coins** buy permanent upgrades. If you lose, you keep your level and still earn some coins.
+- **Coins** buy permanent upgrades. If you lose, you keep your level, still earn some coins, and the opponents come back slightly weaker.
 - **Every team has its own career.** A team you pick for the first time starts from scratch: level 1, no coins and no upgrades. Each team's progress is remembered.
 - **Your own helmet picture:** tap **Add helmet picture** in the menu and choose a picture from your phone. Your team wears it on their helmets, and it is painted on the field. A plain background is removed for you. The picture is saved only inside the app on your phone.
 
@@ -40,7 +40,7 @@ There is nothing to install first. The tests cover:
 - **Rules:** gates, split fields, footballs, opponents, crates, winning and losing.
 - **Levels:** the same seed always gives the same level, and every pair of gates has a good choice.
 - **Teams:** you never play yourself, and the two jerseys on the field never look alike.
-- **Balance:** a simple bot plays hundreds of random levels to check that early ones can be won without upgrades, very high ones can be won with them, and a career of 60 levels never gets stuck.
+- **Balance:** a bot plays hundreds of random levels. One player can win the first two levels without upgrades, later ones need them, and very high ones can be won. A clumsier bot plays careers of 40 levels, and has to lose now and then without ever getting stuck.
 - **Pictures:** each team keeps its own, plain backgrounds are removed, and anything that is not a picture is ignored.
 - **Drawing:** whole levels are played and drawn to the very end, in every kind of weather.
 - **Saves:** losing keeps your level, every team keeps its own level, coins and upgrades, and damaged save data never breaks the game.

@@ -4,7 +4,7 @@
 (function () {
   const SS = (globalThis.SS = globalThis.SS || {});
 
-  SS.difficulty = (n) => 0.6 + 4.4 * (1 - Math.exp(-(n - 1) / 45));
+  SS.difficulty = (n) => 0.45 + 6.8 * (1 - Math.exp(-(n - 1) / 22));
 
   SS.isGoodGate = (g) => g.op === 'rate' || g.op === 'power'
     || (g.op === 'add' && g.value > 0) || (g.op === 'mul' && g.value >= 1);
@@ -17,8 +17,8 @@
   };
 
   function makeGates(rng, expected, index) {
-    const add = () => ({ op: 'add', value: Math.max(2, Math.round(expected * rng.range(0.25, 0.6))) });
-    const mul = () => ({ op: 'mul', value: rng.chance(0.3) ? 2 : 1.5 });
+    const add = () => ({ op: 'add', value: Math.max(1, Math.round(expected * rng.range(0.15, 0.35))) });
+    const mul = () => ({ op: 'mul', value: rng.chance(0.2) ? 2 : 1.5 });
     const boost = () => ({ op: rng.pick(['rate', 'power']), value: 0.2 });
     const bad = () => (rng.chance(0.7)
       ? { op: 'add', value: -Math.max(1, Math.round(expected * rng.range(0.15, 0.4))) }
@@ -38,9 +38,12 @@
     // Shooting an add gate raises its number, up to `limit`.
     return pair.map((g) => ({
       ...g,
-      limit: g.op === 'add' ? g.value + Math.max(2, Math.round(expected * 0.35)) : g.value,
+      limit: g.op === 'add' ? g.value + Math.max(1, Math.round(expected * 0.15)) : g.value,
     }));
   }
+
+  // Each wave draws its own numbers, so its size never changes the rest of the level.
+  const fork = (rng) => SS.createRng(rng.int(0, 4294967295));
 
   function makeWave(rng, n, totalHp, expected) {
     const kinds = ['runner'];
@@ -70,14 +73,14 @@
     for (const e of list) {
       const def = SS.ENEMIES[e.kind];
       e.hp = Math.max(1, Math.round((totalHp * def.hp) / weight));
-      e.power = Math.max(1, Math.round((expected * 1.1 * def.power) / powerWeight));
+      e.power = (expected * 1.4 * def.power) / powerWeight;
     }
     return list;
   }
 
   // Half the field packed with defenders, shoulder to shoulder.
   function makeCrowd(rng, n, totalHp, expected, side) {
-    const count = Math.max(42, Math.min(90 + Math.min(70, n * 5), Math.round(totalHp)));
+    const count = Math.max(40, Math.min(90 + Math.min(70, n * 5), Math.round(totalHp)));
     const list = [];
     for (let i = 0; i < count; i++) {
       const kind = n >= 3 && i % 23 === 17 ? 'brute' : 'runner';
@@ -88,15 +91,19 @@
     const powerWeight = list.reduce((s, e) => s + SS.ENEMIES[e.kind].power, 0);
     for (const e of list) {
       e.hp = Math.max(1, Math.round((totalHp * SS.ENEMIES[e.kind].hp) / weight));
-      e.power = (expected * 1.8 * SS.ENEMIES[e.kind].power) / powerWeight;
+      e.power = (expected * 2 * SS.ENEMIES[e.kind].power) / powerWeight;
     }
     return list;
   }
 
-  SS.generateLevel = function (n, seed = 1) {
+  // Opponents lose some health each time you lose to them, so no level is a wall.
+  SS.tired = (losses) => Math.pow(0.92, Math.min(losses, 7));
+
+  SS.generateLevel = function (n, seed = 1, losses = 0) {
     n = Math.max(1, Math.floor(n));
     const rng = SS.createRng(SS.hashSeed('level', seed, n));
-    const diff = SS.difficulty(n);
+    const tired = SS.tired(losses);
+    const diff = SS.difficulty(n) * tired;
     const events = [];
     // Later levels have more crates; from level 12 you can reach the gold ball.
     const crates = Math.min(SS.BALLS.length - 1, 2 + Math.floor(n / 3));
@@ -112,12 +119,17 @@
     // both at once, so every second is a choice between growing and fighting.
     function split(seconds, extra = []) {
       const side = rng.chance(0.5) ? 1 : -1;
-      const count = rng.int(14, 18);
-      const value = Math.max(1, Math.round((squad * 0.45) / count));
-      const cards = Array.from({ length: count }, () => ({ value, limit: value * 2 + 1 }));
+      const start = squad;
+      const count = rng.int(10, 13);
+      const value = Math.max(1, Math.round((squad * 0.22) / count));
+      const cards = Array.from({ length: count }, () => ({ value, limit: value + Math.ceil(value * 0.5) }));
+      const taken = tier === 0 ? value : (value + cards[0].limit) / 2; // the first ball is too slow to raise them
       events.push({ t, type: 'cards', side: -side, cards, charge: Math.max(1, (dps() * 0.28) / (value + 1)) });
-      squad = Math.min(SS.CONFIG.maxSquad * 0.6, squad + count * value * 0.8);
-      const crowd = makeCrowd(rng, n, dps() * seconds * diff, squad, side);
+      squad = Math.min(SS.CONFIG.maxSquad * 0.6, squad + count * taken * 0.8);
+      // The cards only help from halfway on, so the crowd is sized for a squad in between.
+      // The first crowd meets only a few players, and costs fewer.
+      const middle = (start + squad) / 2;
+      const crowd = makeCrowd(fork(rng), n, (dps() * middle * seconds * diff) / squad, tier === 0 ? start : middle, side);
       const others = extra.map((e) => ({ ...e, x: side * 2.6, lane: true }));
       events.push({ t, type: 'wave', boss: others.length > 0, enemies: [...crowd, ...others] });
       return side;
@@ -136,12 +148,14 @@
       const [left, right] = makeGates(rng, squad, i);
       events.push({ t, type: 'gates', left, right, charge: Math.max(1, dps() * 0.12) });
 
-      // Assume the player takes the better gate and loses a few teammates.
-      const best = Math.max(SS.applyGate(squad, left), SS.applyGate(squad, right));
+      // Assume the player raises the better gate, takes it and loses a few teammates.
+      const raised = (gate) => SS.applyGate(squad, i > 0 && gate.op === 'add' && gate.value > 0 ? { op: 'add', value: gate.limit } : gate);
+      const best = Math.max(raised(left), raised(right));
       if (best <= squad * 1.15) boost *= 1.2;
       squad = Math.min(SS.CONFIG.maxSquad * 0.6, Math.max(squad, best * 0.93));
 
-      events.push({ t: t + 2.6, type: 'wave', enemies: makeWave(rng, n, dps() * 2.1 * diff, squad) });
+      // The first wave meets one or two players, so it must not cost them all.
+      events.push({ t: t + 2.6, type: 'wave', enemies: makeWave(fork(rng), n, dps() * 2.1 * diff, i === 0 ? 1 : squad) });
 
       if (crateAt.has(i)) {
         events.push({ t: t + 5.2, type: 'crate', x: rng.pick([-3, 0, 3]), hp: Math.max(5, Math.round(dps() * 0.75)) });
@@ -152,8 +166,8 @@
     }
 
     t += 1.5;
-    split(Math.min(2.6, 1.6 + n * 0.04), [{ kind: 'boss', z: 4, hp: Math.round(dps() * 6.5 * diff), power: SS.ENEMIES.boss.power }]);
-    if (n >= 4) events.push({ t: t + 9, type: 'wave', enemies: makeWave(rng, n, dps() * 0.9 * diff, squad * 0.5) });
+    split(Math.min(2.6, 1.6 + n * 0.04), [{ kind: 'boss', z: 4, hp: Math.round(dps() * 5 * Math.pow(SS.difficulty(n), 0.6) * tired), power: SS.ENEMIES.boss.power }]);
+    if (n >= 4) events.push({ t: t + 11, type: 'wave', enemies: makeWave(fork(rng), n, dps() * 0.6 * diff, squad * 0.5) });
 
     events.sort((a, b) => a.t - b.t);
     return { number: n, seed, theme: (n - 1) % 5, events, length: t };
