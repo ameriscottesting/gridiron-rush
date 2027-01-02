@@ -4,64 +4,85 @@ const { SS } = require('./helpers.js');
 
 const memory = (text = null) => ({ text, getItem() { return this.text; }, setItem(k, v) { this.text = v; } });
 
+const nothing = { level: 1, coins: 0, upgrades: { squad: 0, damage: 0, rate: 0 } };
+const mine = (save) => save.teams[save.team];
+// A save in today's form in which only these teams have been played.
+const made = (played, rest = {}) => SS.cleanSave({ teams: played, ...rest });
+
 test('progress survives saving and loading', () => {
   const box = memory();
-  const save = { levels: { chicago: 42, miami: 3 }, coins: 900, seed: 5, muted: true, team: 'chicago', upgrades: { squad: 1, damage: 2, rate: 3 } };
+  const chicago = { level: 42, coins: 900, upgrades: { squad: 1, damage: 2, rate: 3 } };
+  const save = made({ chicago, miami: { level: 3 } }, { seed: 5, muted: true, team: 'chicago' });
   assert.equal(SS.writeSave(box, save), true);
-  assert.deepEqual(SS.loadSave(box, 1), save);
+  const again = SS.loadSave(box, 1);
+  assert.deepEqual(again, save);
+  assert.deepEqual(mine(again), chicago);
+  assert.equal(again.teams.miami.level, 3);
 });
 
 test('a missing or damaged save starts a fresh game', () => {
-  const fresh = { levels: {}, coins: 0, seed: 77, muted: false, team: 'new-england', upgrades: { squad: 0, damage: 0, rate: 0 } };
-  for (const text of [null, '', '{broken', '[]', '"hi"', '{"level":"x","coins":null}', '{"levels":{"atlantis":5,"miami":"x","dallas":-3}}', '{"levels":7}']) {
-    assert.deepEqual(SS.loadSave(memory(text), 77), fresh, String(text));
+  const broken = [null, '', '{broken', '[]', '"hi"', '{"level":"x","coins":null}', '{"levels":7}',
+    '{"levels":{"atlantis":5,"miami":"x","dallas":-3}}', '{"teams":{"miami":4,"atlantis":{"level":5},"dallas":{"level":-3,"upgrades":1}}}'];
+  for (const text of broken) {
+    const save = SS.loadSave(memory(text), 77);
+    assert.equal(save.seed, 77);
+    assert.equal(save.team, 'new-england');
+    assert.equal(Object.keys(save.teams).length, 32);
+    for (const team of Object.values(save.teams)) assert.deepEqual(team, nothing, String(text));
   }
 });
 
 test('losing keeps you on the same level with some coins, winning moves you on', () => {
-  const save = SS.cleanSave({ level: 9, coins: 10 });
+  const save = made({ 'new-england': { level: 9, coins: 10 } });
   const game = SS.createGame(SS.generateLevel(9, 1));
   game.time = 30;
   game.status = 'lost';
   assert.ok(SS.finishLevel(save, game) > 0);
-  assert.equal(SS.levelOf(save), 9);
-  assert.ok(save.coins > 10);
+  assert.equal(mine(save).level, 9);
+  assert.ok(mine(save).coins > 10);
   game.status = 'won';
   SS.finishLevel(save, game);
-  assert.equal(SS.levelOf(save), 10);
+  assert.equal(mine(save).level, 10);
 });
 
-test('every team has its own level, and a new team starts at level 1', () => {
+test('every team starts from scratch and keeps its own level, coins and upgrades', () => {
   const box = memory();
-  const save = SS.cleanSave({ team: 'dallas', levels: { dallas: 6 }, coins: 50, upgrades: { squad: 2 } });
+  const dallas = { level: 6, coins: 50, upgrades: { squad: 2, damage: 0, rate: 1 } };
+  const save = made({ dallas }, { team: 'dallas' });
   const won = SS.createGame(SS.generateLevel(1, 1));
   won.status = 'won';
   save.team = 'miami';
-  assert.equal(SS.levelOf(save), 1);
+  assert.deepEqual(mine(save), nothing);
   SS.finishLevel(save, won);
-  assert.equal(SS.levelOf(save), 2);
+  const earned = mine(save).coins;
+  const price = SS.upgradeCost('squad', 0);
+  assert.ok(earned >= price);
+  assert.equal(SS.buyUpgrade(save, 'squad'), true);
   SS.writeSave(box, save);
   const later = SS.loadSave(box);
-  assert.equal(SS.levelOf(later), 2);
+  assert.deepEqual(mine(later), { level: 2, coins: earned - price, upgrades: { squad: 1, damage: 0, rate: 0 } });
   later.team = 'dallas';
-  assert.equal(SS.levelOf(later), 6);
-  assert.equal(SS.levelOf(later, 'chicago'), 1);
-  assert.ok(later.coins > 50); // coins and upgrades are shared
-  assert.equal(later.upgrades.squad, 2);
+  assert.deepEqual(mine(later), dallas);
+  assert.deepEqual(later.teams.chicago, nothing);
 });
 
-test('a save from before teams had their own level gives it to the chosen team', () => {
-  const old = memory('{"level":5,"coins":320,"seed":9,"muted":false,"team":"new-england","upgrades":{"squad":1,"damage":1,"rate":0}}');
-  const save = SS.loadSave(old, 1);
-  assert.deepEqual(save.levels, { 'new-england': 5 });
-  assert.equal(save.coins, 320);
-  SS.writeSave(old, save);
-  assert.deepEqual(SS.loadSave(old, 1), save);
+test('what teams shared in older saves goes to the chosen team, and every level is kept', () => {
+  const shared = '"coins":320,"seed":9,"muted":false,"upgrades":{"squad":1,"damage":1,"rate":0}';
+  const kept = { level: 5, coins: 320, upgrades: { squad: 1, damage: 1, rate: 0 } };
+  const first = SS.loadSave(memory(`{"level":5,"team":"miami",${shared}}`), 1);
+  assert.deepEqual(first.teams, made({ miami: kept }).teams);
+  const second = SS.loadSave(memory(`{"levels":{"miami":5,"dallas":3},"team":"miami",${shared}}`), 1);
+  assert.deepEqual(second.teams, made({ miami: kept, dallas: { level: 3 } }).teams);
+  const unplayed = SS.loadSave(memory(`{"levels":{"dallas":3},"team":"miami",${shared}}`), 1);
+  assert.deepEqual(unplayed.teams.miami, { ...kept, level: 1 });
+  const box = memory();
+  SS.writeSave(box, second);
+  assert.deepEqual(SS.loadSave(box, 1), second);
 });
 
 test('impossible values are brought back into range', () => {
-  const s = SS.cleanSave({ level: -4, coins: -10, upgrades: { squad: 999, damage: -1, rate: 2.7 } });
-  assert.equal(SS.levelOf(s), 1);
+  const s = mine(made({ 'new-england': { level: -4, coins: -10, upgrades: { squad: 999, damage: -1, rate: 2.7 } } }));
+  assert.equal(s.level, 1);
   assert.equal(s.coins, 0);
   assert.deepEqual(s.upgrades, { squad: SS.UPGRADES.squad.max, damage: 0, rate: 2 });
 });
@@ -77,11 +98,12 @@ test('full storage does not crash the game', () => {
 });
 
 test('upgrades cost coins, get dearer and stop at their maximum', () => {
-  const s = SS.cleanSave({ coins: 45 });
+  const price = SS.upgradeCost('squad', 0);
+  const s = made({ 'new-england': { coins: price + 5 } });
   assert.equal(SS.buyUpgrade(s, 'squad'), true);
-  assert.equal(s.coins, 5);
+  assert.equal(mine(s).coins, 5);
   assert.equal(SS.buyUpgrade(s, 'squad'), false);
-  assert.ok(SS.upgradeCost('squad', 1) > SS.upgradeCost('squad', 0));
-  const rich = SS.cleanSave({ coins: 1e12, upgrades: { squad: SS.UPGRADES.squad.max } });
+  assert.ok(SS.upgradeCost('squad', 1) > price);
+  const rich = made({ 'new-england': { coins: 1e12, upgrades: { squad: SS.UPGRADES.squad.max } } });
   assert.equal(SS.buyUpgrade(rich, 'squad'), false);
 });

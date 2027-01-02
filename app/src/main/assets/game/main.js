@@ -20,14 +20,15 @@
   const store = () => SS.writeSave(localStorage, save);
 
   const myTeam = () => SS.teamById(save.team);
+  const mine = () => save.teams[save.team]; // its level, coins and upgrades
   const pictures = SS.loadPictures(localStorage);
   const opened = {}; // pictures ready to draw, by team
   for (const id of Object.keys(pictures)) opened[id] = await SS.openPicture(pictures[id]).catch(() => null);
-  const opponent = () => SS.opponentFor(SS.levelOf(save), save.seed, myTeam().id);
+  const opponent = () => SS.opponentFor(mine().level, save.seed, myTeam().id);
 
   function newGame() {
     view.setTeams(myTeam(), opponent(), opened[save.team]);
-    return SS.createGame(SS.generateLevel(SS.levelOf(save), SS.hashSeed(save.team, save.seed)), save.upgrades);
+    return SS.createGame(SS.generateLevel(mine().level, SS.hashSeed(save.team, save.seed)), mine().upgrades);
   }
 
   // Behind the menu, your squad warms up for the next level.
@@ -49,15 +50,15 @@
   }
 
   function drawMenu() {
-    document.querySelector('[data-coins]').textContent = save.coins.toLocaleString();
-    $('play').textContent = `Play level ${SS.levelOf(save)}`;
+    document.querySelector('[data-coins]').textContent = mine().coins.toLocaleString();
+    $('play').textContent = `Play level ${mine().level}`;
     $('next').textContent = `Next opponent: ${opponent().name}`;
     $('team-name').textContent = myTeam().name;
     SS.drawHelmet($('team-helmet'), myTeam(), opened[save.team]);
     $('picture').textContent = opened[save.team] ? 'Remove helmet picture' : 'Add helmet picture';
     $('sound').textContent = save.muted ? 'Sound: off' : 'Sound: on';
     $('upgrades').replaceChildren(...Object.entries(SS.UPGRADES).map(([id, u]) => {
-      const level = save.upgrades[id];
+      const level = mine().upgrades[id];
       const cost = SS.upgradeCost(id, level);
       const button = document.createElement('button');
       const text = document.createElement('span');
@@ -65,7 +66,7 @@
       const detail = document.createElement('small');
       const price = document.createElement('span');
       button.className = 'upgrade';
-      button.disabled = save.coins < cost;
+      button.disabled = mine().coins < cost;
       name.textContent = u.name;
       detail.textContent = level < u.max ? `${u.describe(level)} \u2192 ${u.describe(level + 1)}` : u.describe(level);
       price.className = 'cost';
@@ -97,7 +98,7 @@
       SS.drawHelmet(helmet, team, opened[team.id]);
       button.className = team.id === save.team ? 'team chosen' : 'team';
       const level = document.createElement('small');
-      level.textContent = `Level ${SS.levelOf(save, team.id)}`;
+      level.textContent = `Level ${save.teams[team.id].level}`;
       button.append(helmet, team.name, level);
       button.onclick = () => {
         save.team = team.id;
@@ -123,14 +124,14 @@
     audio.on({ type: 'whistle' });
     targetX = 0;
     spare = 0;
-    $('hud-level').textContent = `Level ${SS.levelOf(save)}`;
+    $('hud-level').textContent = `Level ${mine().level}`;
     show('playing');
     banner(`vs ${opponent().name}`);
   }
 
   function finish() {
     const won = game.status === 'won';
-    const level = SS.levelOf(save);
+    const level = mine().level;
     const coins = SS.finishLevel(save, game);
     store();
     $('result-title').textContent = won ? 'Touchdown!' : 'Sacked!';
@@ -138,7 +139,7 @@
       ? `You cleared level ${level} with ${game.squad} players standing.`
       : `You took down ${game.kills} defenders. You stay on level ${level}, so spend your coins and try again.`;
     $('result-coins').textContent = coins;
-    $('again').textContent = won ? `Play level ${SS.levelOf(save)}` : 'Try again';
+    $('again').textContent = won ? `Play level ${mine().level}` : 'Try again';
     show('result');
   }
 

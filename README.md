@@ -11,7 +11,7 @@ Pick your team, or stay with New England. Your players stand at the bottom of th
 - **Crates** hold the next football: old leather, pro, green, blue, purple, red and finally gold. Break one before it reaches you. From level 12 on, every level has enough crates to reach gold.
 - **Opponents** change every level, and you meet all 31 other teams before one comes back. A giant lineman ends every level. Don't let him reach you.
 - **Coins** buy permanent upgrades. If you lose, you keep your level and still earn some coins.
-- **Every team has its own level.** A team you pick for the first time starts at level 1, and each team's level is remembered. Coins and upgrades are shared by all your teams.
+- **Every team has its own career.** A team you pick for the first time starts from scratch: level 1, no coins and no upgrades. Each team's progress is remembered.
 - **Your own helmet picture:** tap **Add helmet picture** in the menu and choose a picture from your phone. Your team wears it on their helmets, and it is painted on the field. A plain background is removed for you. The picture is saved only inside the app on your phone.
 
 ## Install on your phone
@@ -43,7 +43,7 @@ There is nothing to install first. The tests cover:
 - **Balance:** a simple bot plays hundreds of random levels to check that early ones can be won without upgrades, very high ones can be won with them, and a career of 60 levels never gets stuck.
 - **Pictures:** each team keeps its own, plain backgrounds are removed, and anything that is not a picture is ignored.
 - **Drawing:** whole levels are played and drawn to the very end, in every kind of weather.
-- **Saves:** losing keeps your level, every team keeps its own level, and damaged save data never breaks the game.
+- **Saves:** losing keeps your level, every team keeps its own level, coins and upgrades, and damaged save data never breaks the game.
 - **The real app:** on GitHub, every change is installed on an Android emulator, which picks a team, adds a helmet picture, starts a level and uses the back button.
 
 `npm run balance` prints how often the bot wins at different levels and upgrades.

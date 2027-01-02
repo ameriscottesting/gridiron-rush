@@ -4,26 +4,38 @@
   const KEY = 'gridiron-rush-save';
   const whole = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : fallback);
 
-  SS.cleanSave = function (raw, newSeed = 1) {
-    const s = raw && typeof raw === 'object' ? raw : {};
-    const up = s.upgrades && typeof s.upgrades === 'object' ? s.upgrades : {};
+  // Every team has its own level, coins and upgrades, and starts from nothing.
+  function cleanTeam(raw) {
+    const t = raw && typeof raw === 'object' ? raw : {};
+    const up = t.upgrades && typeof t.upgrades === 'object' ? t.upgrades : {};
     const upgrades = {};
     for (const id of Object.keys(SS.UPGRADES)) upgrades[id] = whole(up[id], 0, SS.UPGRADES[id].max, 0);
-    const team = SS.teamById(s.team) ? s.team : SS.DEFAULT_TEAM;
-    // Older saves had one level for everyone: it belongs to the team chosen then.
-    const old = s.levels && typeof s.levels === 'object' ? s.levels : { [team]: s.level };
-    const levels = {}; // only the teams that have got past level 1
-    for (const { id } of SS.TEAMS) {
-      const level = whole(old[id], 1, Number.MAX_SAFE_INTEGER, 1);
-      if (level > 1) levels[id] = level;
-    }
     return {
-      levels,
-      coins: whole(s.coins, 0, Number.MAX_SAFE_INTEGER, 0),
+      level: whole(t.level, 1, Number.MAX_SAFE_INTEGER, 1),
+      coins: whole(t.coins, 0, Number.MAX_SAFE_INTEGER, 0),
+      upgrades,
+    };
+  }
+
+  // In older saves all teams shared their coins and upgrades, and before that also
+  // the level. What was shared now belongs to the team that is chosen.
+  function splitByTeam(s, chosen) {
+    const levels = s.levels && typeof s.levels === 'object' ? s.levels : { [chosen]: s.level };
+    const teams = {};
+    for (const [id, level] of Object.entries(levels)) teams[id] = { level };
+    teams[chosen] = { level: levels[chosen], coins: s.coins, upgrades: s.upgrades };
+    return teams;
+  }
+
+  SS.cleanSave = function (raw, newSeed = 1) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const team = SS.teamById(s.team) ? s.team : SS.DEFAULT_TEAM;
+    const saved = s.teams && typeof s.teams === 'object' ? s.teams : splitByTeam(s, team);
+    return {
+      team,
       seed: whole(s.seed, 0, 4294967295, newSeed),
       muted: s.muted === true,
-      team,
-      upgrades,
+      teams: Object.fromEntries(SS.TEAMS.map(({ id }) => [id, cleanTeam(saved[id])])),
     };
   };
 
@@ -42,22 +54,21 @@
     }
   };
 
-  // Every team has its own level, and starts at level 1.
-  SS.levelOf = (save, team = save.team) => save.levels[team] || 1;
-
   // Winning moves your team on. Losing keeps it on the same level, with some coins.
   SS.finishLevel = function (save, game) {
+    const mine = save.teams[save.team];
     const coins = SS.reward(game);
-    save.coins += coins;
-    if (game.status === 'won') save.levels[save.team] = SS.levelOf(save) + 1;
+    mine.coins += coins;
+    if (game.status === 'won') mine.level++;
     return coins;
   };
 
   SS.buyUpgrade = function (save, id) {
-    const cost = SS.upgradeCost(id, save.upgrades[id]);
-    if (save.coins < cost) return false;
-    save.coins -= cost;
-    save.upgrades[id]++;
+    const mine = save.teams[save.team];
+    const cost = SS.upgradeCost(id, mine.upgrades[id]);
+    if (mine.coins < cost) return false;
+    mine.coins -= cost;
+    mine.upgrades[id]++;
     return true;
   };
 })();
